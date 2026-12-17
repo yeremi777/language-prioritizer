@@ -1,0 +1,699 @@
+openapi: 3.1.0
+info:
+  title: Language Prioritizer API
+  version: 0.1.0
+  description: Language planning backend.
+security: []
+tags:
+  - name: health
+    description: Service and database status.
+  - name: auth
+    description: Registration, sign-in and sign-out with email and password.
+  - name: account
+    description: The signed-in account.
+  - name: profile
+    description: The signed-in learner's planning settings.
+  - name: languages
+    description: The language catalogue.
+  - name: learner-languages
+    description: The signed-in learner's languages, modes, priority ranks and weekly minutes.
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      summary: Register an account.
+      description: Creates a user, its empty learner profile and a signed-in session in one step. The email is lowercased and all text fields are trimmed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Registration'
+            example:
+              email: owner@example.com
+              password: correct horse
+              first_name: Jack
+              last_name: Smith
+      responses:
+        '201':
+          description: The account was created and signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignIn'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '409':
+          description: The email is already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: EMAIL_TAKEN
+                  message: Email is already registered.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      summary: Sign in.
+      description: Starts a new session that is independent of the account's other sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Credentials'
+            example:
+              email: owner@example.com
+              password: correct horse
+      responses:
+        '200':
+          description: The session was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignIn'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          description: The email or password is incorrect.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: INVALID_CREDENTIALS
+                  message: Email or password is incorrect.
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Sign out.
+      description: Ends the presenting session only. Other sessions of the account stay valid.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '204':
+          description: The session was ended.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/me:
+    get:
+      tags: [account]
+      summary: Current account.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '200':
+          description: The signed-in user and their learner profile ID are returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [account]
+      summary: Update account.
+      description: The signed-in account is updated with the provided fields. An explicit null clears a nullable field.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountChange'
+            example:
+              first_name: Jack
+              last_name: null
+      responses:
+        '200':
+          description: The updated account is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/languages:
+    get:
+      tags: [languages]
+      summary: List languages.
+      responses:
+        '200':
+          description: Languages are returned in code order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Language'
+        '500':
+          description: The database request failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/profile:
+    get:
+      tags: [profile]
+      summary: Learner profile.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '200':
+          description: The signed-in learner's planning settings are returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [profile]
+      summary: Update learner profile.
+      description: Updates any subset of the settings. time_zone is an IANA zone name and minimum_session_minutes cannot exceed preferred_session_minutes.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileChange'
+            example:
+              time_zone: Asia/Jakarta
+              weekly_budget_minutes: 270
+      responses:
+        '200':
+          description: The updated profile is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/learner/languages:
+    get:
+      tags: [learner-languages]
+      summary: My languages.
+      description: Lists the signed-in learner's languages, active ones by priority rank first, then the others by code.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '200':
+          description: The participations are returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Participation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [learner-languages]
+      summary: Add a language.
+      description: An active language takes priority_rank, moving lower ranks down, or is appended when priority_rank is absent. Activation is limited by MAX_ACTIVE_LANGUAGES, where 0 means unlimited.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewParticipation'
+            example:
+              language_code: ja-JP
+              mode: active
+              target_weekly_minutes: 90
+              proficiency_framework: JLPT
+              proficiency_level: N3
+      responses:
+        '201':
+          description: The participation was added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participation'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '409':
+          description: The language is already added, or activation would exceed MAX_ACTIVE_LANGUAGES.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                limit:
+                  value:
+                    error:
+                      code: ACTIVE_LANGUAGE_LIMIT_REACHED
+                      message: The maximum number of active learning languages has been reached.
+                      details:
+                        active_count: 5
+                        maximum_allowed: 5
+                duplicate:
+                  value:
+                    error:
+                      code: LANGUAGE_ALREADY_ADDED
+                      message: The language is already in the learner's list.
+  /api/v1/learner/languages/{code}:
+    patch:
+      tags: [learner-languages]
+      summary: Change a language.
+      description: Changes mode, rank, weekly minutes or proficiency labels. Leaving active closes the rank gap, and an explicit null clears a nullable field. Active ranks stay consecutive from 1.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+          example: ja-JP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipationChange'
+            example:
+              mode: paused
+      responses:
+        '200':
+          description: The updated participation is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participation'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '404':
+          description: The learner has no participation in this language.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The language is already added, or activation would exceed MAX_ACTIVE_LANGUAGES.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                limit:
+                  value:
+                    error:
+                      code: ACTIVE_LANGUAGE_LIMIT_REACHED
+                      message: The maximum number of active learning languages has been reached.
+                      details:
+                        active_count: 5
+                        maximum_allowed: 5
+                duplicate:
+                  value:
+                    error:
+                      code: LANGUAGE_ALREADY_ADDED
+                      message: The language is already in the learner's list.
+  /healthz:
+    get:
+      tags: [health]
+      summary: Check database availability.
+      responses:
+        '200':
+          description: The database is available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+        '503':
+          description: The database is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: unavailable
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: The access_token returned by register or login.
+    sessionHash:
+      type: apiKey
+      in: header
+      name: x-session-hash
+      description: The session_hash returned by register or login.
+  responses:
+    MalformedJSON:
+      description: The body is not valid JSON, has unknown fields or has trailing data.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: MALFORMED_JSON
+              message: Request body is not valid JSON for this operation.
+    PayloadTooLarge:
+      description: The body exceeds 1 MiB.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: Request body exceeds 1 MiB.
+    ValidationFailed:
+      description: A field violates its constraints. Learner routes list each invalid field in details.fields.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: VALIDATION_FAILED
+              message: Request has invalid fields.
+              details:
+                fields:
+                  - field: time_zone
+                    message: Must be an IANA time zone name.
+    Unauthenticated:
+      description: The bearer token or session is missing, invalid, expired or ended.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Valid bearer token and x-session-hash are required.
+    InternalError:
+      description: The request failed unexpectedly.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Internal server error.
+  schemas:
+    Credentials:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    Registration:
+      type: object
+      additionalProperties: false
+      required: [email, password, first_name]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 100
+    AccountChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 100
+    User:
+      type: object
+      required: [id, email, first_name, last_name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: [string, 'null']
+    Profile:
+      type: object
+      required: [time_zone, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
+      properties:
+        time_zone:
+          type: string
+          example: Asia/Jakarta
+        weekly_budget_minutes:
+          type: integer
+          minimum: 0
+        allocation_unit_minutes:
+          type: integer
+          minimum: 1
+        preferred_session_minutes:
+          type: integer
+          minimum: 1
+        minimum_session_minutes:
+          type: integer
+          minimum: 1
+    ProfileChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        time_zone:
+          type: string
+        weekly_budget_minutes:
+          type: integer
+          minimum: 0
+        allocation_unit_minutes:
+          type: integer
+          minimum: 1
+        preferred_session_minutes:
+          type: integer
+          minimum: 1
+        minimum_session_minutes:
+          type: integer
+          minimum: 1
+    Mode:
+      type: string
+      enum: [active, paused, exposure_only, native]
+    Participation:
+      type: object
+      required: [language, mode, priority_rank, min_weekly_minutes, target_weekly_minutes, max_weekly_minutes, proficiency_framework, proficiency_version, proficiency_level]
+      properties:
+        language:
+          $ref: '#/components/schemas/Language'
+        mode:
+          $ref: '#/components/schemas/Mode'
+        priority_rank:
+          type: [integer, 'null']
+          minimum: 1
+          description: Position among active languages, 1 is highest. Null when not active.
+        min_weekly_minutes:
+          type: integer
+          minimum: 0
+        target_weekly_minutes:
+          type: [integer, 'null']
+        max_weekly_minutes:
+          type: [integer, 'null']
+        proficiency_framework:
+          type: [string, 'null']
+        proficiency_version:
+          type: [string, 'null']
+        proficiency_level:
+          type: [string, 'null']
+    NewParticipation:
+      type: object
+      additionalProperties: false
+      required: [language_code, mode]
+      properties:
+        language_code:
+          type: string
+        mode:
+          $ref: '#/components/schemas/Mode'
+        priority_rank:
+          type: [integer, 'null']
+          minimum: 1
+        min_weekly_minutes:
+          type: integer
+          minimum: 0
+        target_weekly_minutes:
+          type: [integer, 'null']
+        max_weekly_minutes:
+          type: [integer, 'null']
+        proficiency_framework:
+          type: [string, 'null']
+        proficiency_version:
+          type: [string, 'null']
+        proficiency_level:
+          type: [string, 'null']
+    ParticipationChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        mode:
+          $ref: '#/components/schemas/Mode'
+        priority_rank:
+          type: [integer, 'null']
+          minimum: 1
+        min_weekly_minutes:
+          type: integer
+          minimum: 0
+        target_weekly_minutes:
+          type: [integer, 'null']
+        max_weekly_minutes:
+          type: [integer, 'null']
+        proficiency_framework:
+          type: [string, 'null']
+        proficiency_version:
+          type: [string, 'null']
+        proficiency_level:
+          type: [string, 'null']
+    SignIn:
+      type: object
+      required: [access_token, session_hash, expires_at, user]
+      properties:
+        access_token:
+          type: string
+          description: HS256 JWT for the Authorization bearer header.
+        session_hash:
+          type: string
+          description: Session identifier for the x-session-hash header.
+        expires_at:
+          type: string
+          format: date-time
+          description: When the token and session expire, 30 days after sign-in.
+        user:
+          $ref: '#/components/schemas/User'
+    Me:
+      type: object
+      required: [user, learner_id]
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        learner_id:
+          type: string
+          format: uuid
+    Language:
+      type: object
+      required: [code, name, variant]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        variant:
+          type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]

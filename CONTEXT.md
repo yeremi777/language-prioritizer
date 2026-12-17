@@ -1,0 +1,42 @@
+# Language Prioritizer
+
+Language Prioritizer distributes a learner's available study time across language commitments and schedules eligible activities.
+
+## Language
+
+**User** is an account identity used to sign in.
+
+**Learner** is the study profile whose goals, availability and history determine a plan.
+
+**Session** is one authenticated sign-in belonging to a user.
+
+**Language** is a language and variant that can be associated with a learner.
+
+**Participation** is a learner's active, paused, exposure-only or native relationship with a language.
+
+**Activity** is a study task with an estimated duration, completion state and any prerequisites.
+
+**Allocation** is the number of study minutes assigned to a language within a planning week.
+
+**Priority rank** is an active language's position in the learner's study order, starting at one for the highest priority.
+
+**Planned session** is a scheduled intention to work on an activity.
+
+**Actual study session** is a record of work performed and its actual duration.
+
+**Plan** is a versioned proposal containing allocations, planned sessions and their explanations.
+
+## Relationships
+
+- A **User** owns one **Learner** and can have several **Sessions**.
+
+- A **Learner** has one **Participation** per associated **Language**.
+- A **Plan** has one **Allocation** per active language and zero or more **Planned sessions**.
+- An **Activity** may span several **Planned sessions** when splitting is permitted.
+- An **Actual study session** may reference a **Planned session**, and may also record unplanned study.
+
+## Confirmed examples
+
+Japanese receives 90 minutes with no eligible activities. Its allocation remains 90 minutes and all 90 minutes are reported as unscheduled.
+
+A splittable activity can span several sessions. An activity requiring an uninterrupted block must fit within a single session.
