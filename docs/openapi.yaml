@@ -41,7 +41,7 @@ paths:
     post:
       tags: [auth]
       summary: Register an account.
-      description: The user, an empty learner profile and a signed-in session are created together. The email is lowercased and text fields are trimmed.
+      description: The user, an empty learner profile and a signed-in session are created together.
       requestBody:
         required: true
         content:
@@ -121,7 +121,7 @@ paths:
     post:
       tags: [auth]
       summary: Sign out.
-      description: Only the presenting session is ended. Other sessions of the account stay valid.
+      description: The presenting session is ended. Other sessions of the account are not affected.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -153,7 +153,7 @@ paths:
     patch:
       tags: [account]
       summary: Update account.
-      description: The signed-in account is updated with the provided fields. An explicit null clears a nullable field.
+      description: The provided fields are updated. A nullable field is cleared by an explicit null.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -223,7 +223,7 @@ paths:
     patch:
       tags: [profile]
       summary: Update learner profile.
-      description: The provided settings are updated. time_zone is an IANA zone name, and minimum_session_minutes cannot exceed preferred_session_minutes.
+      description: The provided settings are updated. The minimum session length must not exceed the preferred session length.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -256,7 +256,7 @@ paths:
   /api/v1/learner/languages:
     get:
       tags: [learner-languages]
-      summary: My languages.
+      summary: List learner languages.
       description: The signed-in learner's languages are listed, active ones by priority rank first, then the others by code.
       security:
         - bearerAuth: []
@@ -277,7 +277,7 @@ paths:
     post:
       tags: [learner-languages]
       summary: Add a language.
-      description: An active language is placed at priority_rank, and lower ranks move down. Without priority_rank, it is appended. Activation is limited by MAX_ACTIVE_LANGUAGES, where 0 means unlimited.
+      description: A language is added to the learner's list. An active language is ranked at priority_rank, or last when it is absent. The number of active languages is limited by the deployment setting.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -311,7 +311,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
         '409':
-          description: The language is already added, or activation would exceed MAX_ACTIVE_LANGUAGES.
+          description: The language was already added, or the active-language limit was reached.
           content:
             application/json:
               schema:
@@ -333,8 +333,8 @@ paths:
   /api/v1/learner/languages/{code}:
     patch:
       tags: [learner-languages]
-      summary: Change a language.
-      description: Mode, rank, weekly minutes, proficiency labels and the selected learning path are changed. Leaving active closes the rank gap, and an explicit null clears a nullable field. Active ranks stay consecutive from 1.
+      summary: Update a language.
+      description: The provided fields are updated, including the selected learning path. A nullable field is cleared by an explicit null, and active ranks stay consecutive from 1.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -377,7 +377,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: The language is already added, or activation would exceed MAX_ACTIVE_LANGUAGES.
+          description: The active-language limit was reached.
           content:
             application/json:
               schema:
@@ -457,6 +457,8 @@ paths:
                   $ref: '#/components/schemas/Path'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
         '500':
           $ref: '#/components/responses/InternalError'
   /api/v1/learning-paths/{id}:
@@ -532,7 +534,7 @@ paths:
     post:
       tags: [learning-nodes]
       summary: Add a node.
-      description: A group or an activity is added to the path. Without a position, the node is placed after its last sibling. Only a group can be a parent.
+      description: A group or an activity is added to the path, after its last sibling unless a position is given.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -565,6 +567,16 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: The node would make the existing prerequisites impossible to satisfy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: PREREQUISITE_CYCLE
+                  message: The prerequisites would form a dependency that can never be satisfied.
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '422':
@@ -574,7 +586,7 @@ paths:
     get:
       tags: [learning-nodes]
       summary: List nodes.
-      description: The nodes of the path are returned in tree order, with siblings by position and each group followed by its descendants.
+      description: The nodes of the path are returned in tree order.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -620,7 +632,7 @@ paths:
     patch:
       tags: [learning-nodes]
       summary: Update a node.
-      description: The provided fields are updated, and an explicit null clears a nullable field. The type changes only within its kind, and a node cannot be moved under itself or its descendants.
+      description: The provided fields are updated, and a nullable field is cleared by an explicit null. The type can change only within its kind.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -655,7 +667,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
         '409':
-          description: The prerequisites would form a dependency that can never be satisfied.
+          description: The change would make the prerequisites impossible to satisfy.
           content:
             application/json:
               schema:
@@ -668,7 +680,7 @@ paths:
     post:
       tags: [learning-nodes]
       summary: Add a prerequisite.
-      description: The prerequisite must be complete before the activities of the node become eligible. An existing prerequisite is left unchanged, and one that can never be satisfied is rejected.
+      description: The prerequisite is added. The activities of the node are eligible only after it is complete, and an existing prerequisite is left unchanged.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -702,7 +714,7 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
         '409':
-          description: The prerequisites would form a dependency that can never be satisfied.
+          description: The prerequisite would make the dependencies impossible to satisfy.
           content:
             application/json:
               schema:
@@ -734,7 +746,7 @@ paths:
     put:
       tags: [learning-nodes]
       summary: Complete an activity.
-      description: The activity is marked complete. Repeating the request keeps the original time. A group cannot be completed.
+      description: The activity is marked complete, and the original time is kept on a repeated request. A group cannot be completed.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -758,7 +770,7 @@ paths:
     delete:
       tags: [learning-nodes]
       summary: Reopen an activity.
-      description: The completion is cleared. Repeating the request changes nothing.
+      description: The completion is cleared, and a repeated request is accepted without change.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -783,7 +795,7 @@ paths:
     get:
       tags: [learning-nodes]
       summary: List eligible activities.
-      description: The activities that can be studied next are listed in tree order, from the language's selected path. The list is empty when no path is selected.
+      description: The activities that can be studied next are listed in tree order from the selected path. The list is empty when no path is selected.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -1023,9 +1035,12 @@ components:
         position:
           type: integer
           minimum: 1
+          maximum: 1000000
           description: Order among siblings. Gaps are allowed.
         estimated_minutes:
           type: [integer, 'null']
+          minimum: 1
+          maximum: 1440
           description: Set for an activity, null for a group.
         source_title:
           type: [string, 'null']
@@ -1040,15 +1055,15 @@ components:
             $ref: '#/components/schemas/SkillTag'
         optional:
           type: boolean
-          description: An optional activity does not block a group that is a prerequisite.
+          description: An optional activity is not required for a group prerequisite to be complete.
         repeatable:
           type: boolean
-          description: A repeatable activity stays eligible after completion.
+          description: A repeatable activity can be studied again after completion.
         splittable:
           type: boolean
         archived:
           type: boolean
-          description: An archived node and its descendants are not eligible, and count as complete when required.
+          description: An archived node and its descendants are not eligible and are treated as complete when required.
         completed_at:
           type: [string, 'null']
           format: date-time
@@ -1061,7 +1076,7 @@ components:
           description: A group prerequisite is complete when its required activities are complete.
         eligible:
           type: boolean
-          description: True for an unarchived activity whose prerequisites, and those of its groups, are complete. Always false for a group.
+          description: An activity is eligible when it is not archived and its prerequisites, and those of its groups, are complete. A group is never eligible.
     NewNode:
       type: object
       additionalProperties: false
@@ -1079,17 +1094,21 @@ components:
           maxLength: 200
         description:
           type: [string, 'null']
+          minLength: 1
           maxLength: 2000
         position:
           type: [integer, 'null']
           minimum: 1
-          description: Defaults to one after the last sibling.
+          maximum: 1000000
+          description: Placed after the last sibling when omitted.
         estimated_minutes:
           type: [integer, 'null']
           minimum: 1
+          maximum: 1440
           description: Required for an activity and rejected for a group.
         source_title:
           type: [string, 'null']
+          minLength: 1
           maxLength: 200
         source_url:
           type: [string, 'null']
@@ -1097,6 +1116,7 @@ components:
           maxLength: 2000
         notes:
           type: [string, 'null']
+          minLength: 1
           maxLength: 2000
         skill_tags:
           type: array
@@ -1108,7 +1128,7 @@ components:
           default: false
         repeatable:
           type: [boolean, 'null']
-          description: Defaults to true for revision and assessment, and false otherwise.
+          description: True for revision and assessment, and false otherwise, when omitted.
         splittable:
           type: boolean
           default: false
@@ -1129,15 +1149,19 @@ components:
           maxLength: 200
         description:
           type: [string, 'null']
+          minLength: 1
           maxLength: 2000
         position:
           type: integer
           minimum: 1
+          maximum: 1000000
         estimated_minutes:
           type: [integer, 'null']
           minimum: 1
+          maximum: 1440
         source_title:
           type: [string, 'null']
+          minLength: 1
           maxLength: 200
         source_url:
           type: [string, 'null']
@@ -1145,6 +1169,7 @@ components:
           maxLength: 2000
         notes:
           type: [string, 'null']
+          minLength: 1
           maxLength: 2000
         skill_tags:
           type: array
@@ -1226,15 +1251,19 @@ components:
         weekly_budget_minutes:
           type: integer
           minimum: 0
+          maximum: 10080
         allocation_unit_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
         preferred_session_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
         minimum_session_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
     ProfileChange:
       type: object
       additionalProperties: false
@@ -1245,15 +1274,19 @@ components:
         weekly_budget_minutes:
           type: integer
           minimum: 0
+          maximum: 10080
         allocation_unit_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
         preferred_session_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
         minimum_session_minutes:
           type: integer
           minimum: 1
+          maximum: 1440
     Mode:
       type: string
       enum: [active, paused, exposure_only, native]
@@ -1272,10 +1305,15 @@ components:
         min_weekly_minutes:
           type: integer
           minimum: 0
+          maximum: 10080
         target_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         max_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         proficiency_framework:
           type: [string, 'null']
         proficiency_version:
@@ -1301,10 +1339,15 @@ components:
         min_weekly_minutes:
           type: integer
           minimum: 0
+          maximum: 10080
         target_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         max_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         proficiency_framework:
           type: [string, 'null']
         proficiency_version:
@@ -1324,10 +1367,15 @@ components:
         min_weekly_minutes:
           type: integer
           minimum: 0
+          maximum: 10080
         target_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         max_weekly_minutes:
           type: [integer, 'null']
+          minimum: 0
+          maximum: 10080
         proficiency_framework:
           type: [string, 'null']
         proficiency_version:

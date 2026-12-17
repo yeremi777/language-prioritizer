@@ -74,14 +74,20 @@ func (h Handler) updateParticipation(w http.ResponseWriter, r *http.Request, acc
 	respond(w, http.StatusOK, p, err)
 }
 
-func respond(w http.ResponseWriter, status int, body any, err error) {
+func respond[T any](w http.ResponseWriter, status int, body T, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, err error) {
 	var invalid httpx.ValidationError
 	var limit LimitError
 	switch {
-	case err == nil:
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
 	case errors.As(err, &invalid):
 		httpx.WriteValidation(w, invalid)
 	case errors.As(err, &limit):

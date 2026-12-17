@@ -115,6 +115,8 @@ func TestNewNode(t *testing.T) {
 		{"duplicate tag", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SkillTags: []string{"grammar", "grammar"}}, []string{"skill_tags"}},
 		{"bad url", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SourceURL: new("ftp://example.com/file")}, []string{"source_url"}},
 		{"relative url", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SourceURL: new("/lessons/1")}, []string{"source_url"}},
+		{"minutes above a day", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(1441)}, []string{"estimated_minutes"}},
+		{"position above the limit", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Position: new(1_000_001)}, []string{"position"}},
 		{"position zero", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Position: new(0)}, []string{"position"}},
 		{"malformed parent", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), ParentID: new("unit-1")}, []string{"parent_id"}},
 		{"blank notes", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Notes: new(" ")}, []string{"notes"}},
@@ -125,6 +127,13 @@ func TestNewNode(t *testing.T) {
 				t.Fatalf("fields = %v, error = %v", fields(err), err)
 			}
 		})
+	}
+}
+
+func TestNodeLimits(t *testing.T) {
+	n, err := NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(1440), Position: new(1_000_000)}.resolve(1)
+	if err != nil || *n.EstimatedMinutes != 1440 || n.Position != 1_000_000 {
+		t.Fatalf("node = %+v, error = %v", n, err)
 	}
 }
 
@@ -184,6 +193,8 @@ func TestNodeChange(t *testing.T) {
 		{"minutes on group", unit, NodeChange{EstimatedMinutes: set(30)}, []string{"estimated_minutes"}},
 		{"malformed parent", lesson, NodeChange{ParentID: set("unit-1")}, []string{"parent_id"}},
 		{"bad url", lesson, NodeChange{SourceURL: set("example.com")}, []string{"source_url"}},
+		{"minutes above a day", lesson, NodeChange{EstimatedMinutes: set(1441)}, []string{"estimated_minutes"}},
+		{"position above the limit", lesson, NodeChange{Position: set(1_000_001)}, []string{"position"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := tc.change.apply(tc.current, appendAt); !reflect.DeepEqual(fields(err), tc.want) {

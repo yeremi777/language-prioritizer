@@ -158,6 +158,9 @@ func TestMalformedInputNeverReachesTheStore(t *testing.T) {
 		want                     string
 	}{
 		{"path id", "GET", "/api/v1/learning-paths/not-a-uuid", "", 404, `"NOT_FOUND"`},
+		{"uppercase path id", "GET", "/api/v1/learning-paths/" + strings.ToUpper(idA), "", 404, `"NOT_FOUND"`},
+		{"uppercase node id", "PUT", "/api/v1/learning-nodes/" + strings.ToUpper(idB) + "/completion", "", 404, `"NOT_FOUND"`},
+		{"uppercase prerequisite body id", "POST", "/api/v1/learning-nodes/" + idB + "/prerequisites", `{"prerequisite_id":"` + strings.ToUpper(idA) + `"}`, 422, `"field":"prerequisite_id"`},
 		{"path id on patch", "PATCH", "/api/v1/learning-paths/1", `{"title":"x"}`, 404, `"NOT_FOUND"`},
 		{"node list id", "GET", "/api/v1/learning-paths/x/nodes", "", 404, `"NOT_FOUND"`},
 		{"node id", "GET", "/api/v1/learning-nodes/x", "", 404, `"NOT_FOUND"`},

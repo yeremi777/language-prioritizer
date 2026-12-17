@@ -28,8 +28,10 @@ const (
 )
 
 const (
-	maxTitle = 200
-	maxText  = 2000
+	maxTitle            = 200
+	maxText             = 2000
+	maxEstimatedMinutes = 24 * 60
+	maxPosition         = 1_000_000
 )
 
 var skillTags = []string{"grammar", "vocabulary", "listening", "speaking", "pronunciation", "reading", "writing", "conversation"}
@@ -273,7 +275,7 @@ func (c NodeChange) apply(current Node, appendPosition func(parentID *string) in
 
 var (
 	titleError    = httpx.NewFieldError("title", fmt.Sprintf("Must be 1 to %d characters.", maxTitle))
-	positionError = httpx.NewFieldError("position", "Must be an integer of at least 1.")
+	positionError = httpx.NewFieldError("position", fmt.Sprintf("Must be an integer from 1 to %d.", maxPosition))
 )
 
 func flagError(field string) httpx.FieldError {
@@ -287,7 +289,7 @@ func validateNode(n Node) []httpx.FieldError {
 	}
 	checkText(&errs, "title", &n.Title, maxTitle, false)
 	checkText(&errs, "description", n.Description, maxText, true)
-	if n.Position < 1 {
+	if n.Position < 1 || n.Position > maxPosition {
 		errs = append(errs, positionError)
 	}
 	if n.Type.valid() {
@@ -316,8 +318,8 @@ func validateKind(n Node) []httpx.FieldError {
 		}
 		return errs
 	}
-	if n.EstimatedMinutes == nil || *n.EstimatedMinutes < 1 {
-		errs = append(errs, httpx.NewFieldError("estimated_minutes", "Must be an integer of at least 1."))
+	if n.EstimatedMinutes == nil || *n.EstimatedMinutes < 1 || *n.EstimatedMinutes > maxEstimatedMinutes {
+		errs = append(errs, httpx.NewFieldError("estimated_minutes", fmt.Sprintf("Must be an integer from 1 to %d.", maxEstimatedMinutes)))
 	}
 	checkText(&errs, "source_title", n.SourceTitle, maxTitle, true)
 	if n.SourceURL != nil && !validURL(*n.SourceURL) {

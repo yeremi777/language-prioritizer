@@ -458,3 +458,24 @@ func TestConcurrentOpposingPrerequisites(t *testing.T) {
 		t.Fatalf("cycle after concurrent edits, error = %v", err)
 	}
 }
+
+func TestAddNodeCannotCreateCycle(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	path := f.path(t, f.owner, "ja-JP", "Genki")
+	x := f.node(t, f.owner, path.ID, unit("x", nil))
+	y := f.node(t, f.owner, path.ID, unit("y", nil))
+	f.node(t, f.owner, path.ID, lesson("a", &y.ID))
+	for _, edge := range [][2]string{{x.ID, y.ID}, {y.ID, x.ID}} {
+		if _, err := f.repo.AddPrerequisite(ctx, f.owner, edge[0], edge[1]); err != nil {
+			t.Fatalf("edge between groups where one is empty: %v", err)
+		}
+	}
+	if _, err := f.repo.AddNode(ctx, f.owner, path.ID, lesson("b", &x.ID)); !errors.Is(err, ErrCycle) {
+		t.Fatalf("add error = %v", err)
+	}
+	nodes, err := f.repo.Nodes(ctx, f.owner, path.ID)
+	if err != nil || len(nodes) != 3 || unsatisfiable(nodes) {
+		t.Fatalf("nodes = %d, unsatisfiable = %v, error = %v", len(nodes), unsatisfiable(nodes), err)
+	}
+}

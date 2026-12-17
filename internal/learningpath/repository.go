@@ -129,7 +129,11 @@ func (r Repository) AddNode(ctx context.Context, learnerID, pathID string, input
 		if err != nil {
 			return err
 		}
-		result = view(append(nodes, n), n.ID)
+		nodes = append(nodes, n)
+		if unsatisfiable(nodes) {
+			return ErrCycle
+		}
+		result = view(nodes, n.ID)
 		return nil
 	})
 	return result, err
@@ -361,7 +365,11 @@ func loadNodes(ctx context.Context, tx pgx.Tx, pathID string) ([]Node, error) {
 	return nodes, edges.Err()
 }
 
-func view(nodes []Node, id string) Node { return withEligibility(nodes)[position(nodes, id)] }
+func view(nodes []Node, id string) Node {
+	n := nodes[position(nodes, id)]
+	n.Eligible = newIndex(nodes).eligible(id)
+	return n
+}
 
 func position(nodes []Node, id string) int {
 	for i, n := range nodes {

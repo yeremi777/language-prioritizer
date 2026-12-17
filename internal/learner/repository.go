@@ -166,6 +166,9 @@ func (r Repository) lockLearner(ctx context.Context, learnerID, exceptCode strin
 }
 
 func shiftRanks(ctx context.Context, tx pgx.Tx, learnerID, code string, from, to *int) error {
+	if from != nil && to != nil && *from == *to {
+		return nil
+	}
 	if from != nil {
 		if _, err := tx.Exec(ctx, "UPDATE learner_languages SET priority_rank = priority_rank - 1, updated_at = now() WHERE learner_id = $1 AND language_code <> $2 AND priority_rank > $3", learnerID, code, *from); err != nil {
 			return err

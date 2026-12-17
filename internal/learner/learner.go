@@ -9,6 +9,11 @@ import (
 	"github.com/yeremi777/language-prioritizer/internal/language"
 )
 
+const (
+	maxWeeklyMinutes  = 7 * 24 * 60
+	maxSessionMinutes = 24 * 60
+)
+
 type Profile struct {
 	TimeZone                string `json:"time_zone"`
 	WeeklyBudgetMinutes     int    `json:"weekly_budget_minutes"`
@@ -95,20 +100,20 @@ func (c ProfileChange) apply(p Profile) (Profile, error) {
 			p.TimeZone = *c.TimeZone.Value
 		}
 	}
-	setMinutes := func(field string, o httpx.Optional[int], min int, dst *int) {
+	setMinutes := func(field string, o httpx.Optional[int], min, max int, dst *int) {
 		if !o.Set {
 			return
 		}
-		if o.Value == nil || *o.Value < min {
-			errs = append(errs, httpx.NewFieldError(field, fmt.Sprintf("Must be an integer of at least %d.", min)))
+		if o.Value == nil || *o.Value < min || *o.Value > max {
+			errs = append(errs, httpx.NewFieldError(field, fmt.Sprintf("Must be an integer from %d to %d.", min, max)))
 			return
 		}
 		*dst = *o.Value
 	}
-	setMinutes("weekly_budget_minutes", c.WeeklyBudgetMinutes, 0, &p.WeeklyBudgetMinutes)
-	setMinutes("allocation_unit_minutes", c.AllocationUnitMinutes, 1, &p.AllocationUnitMinutes)
-	setMinutes("preferred_session_minutes", c.PreferredSessionMinutes, 1, &p.PreferredSessionMinutes)
-	setMinutes("minimum_session_minutes", c.MinimumSessionMinutes, 1, &p.MinimumSessionMinutes)
+	setMinutes("weekly_budget_minutes", c.WeeklyBudgetMinutes, 0, maxWeeklyMinutes, &p.WeeklyBudgetMinutes)
+	setMinutes("allocation_unit_minutes", c.AllocationUnitMinutes, 1, maxSessionMinutes, &p.AllocationUnitMinutes)
+	setMinutes("preferred_session_minutes", c.PreferredSessionMinutes, 1, maxSessionMinutes, &p.PreferredSessionMinutes)
+	setMinutes("minimum_session_minutes", c.MinimumSessionMinutes, 1, maxSessionMinutes, &p.MinimumSessionMinutes)
 	if len(errs) == 0 && p.MinimumSessionMinutes > p.PreferredSessionMinutes {
 		errs = append(errs, httpx.NewFieldError("minimum_session_minutes", "Must not exceed preferred_session_minutes."))
 	}
@@ -225,14 +230,14 @@ func rankError(activeOthers int) httpx.FieldError {
 
 func (p Participation) minutesErrors() []httpx.FieldError {
 	var errs []httpx.FieldError
-	if p.MinWeeklyMinutes < 0 {
-		errs = append(errs, httpx.NewFieldError("min_weekly_minutes", "Must be an integer of at least 0."))
+	if p.MinWeeklyMinutes < 0 || p.MinWeeklyMinutes > maxWeeklyMinutes {
+		errs = append(errs, httpx.NewFieldError("min_weekly_minutes", fmt.Sprintf("Must be an integer from 0 to %d.", maxWeeklyMinutes)))
 	}
-	if p.TargetWeeklyMinutes != nil && *p.TargetWeeklyMinutes < p.MinWeeklyMinutes {
-		errs = append(errs, httpx.NewFieldError("target_weekly_minutes", "Must be at least min_weekly_minutes."))
+	if p.TargetWeeklyMinutes != nil && (*p.TargetWeeklyMinutes < p.MinWeeklyMinutes || *p.TargetWeeklyMinutes > maxWeeklyMinutes) {
+		errs = append(errs, httpx.NewFieldError("target_weekly_minutes", fmt.Sprintf("Must be at least min_weekly_minutes and at most %d.", maxWeeklyMinutes)))
 	}
-	if p.MaxWeeklyMinutes != nil && (*p.MaxWeeklyMinutes < p.MinWeeklyMinutes || (p.TargetWeeklyMinutes != nil && *p.MaxWeeklyMinutes < *p.TargetWeeklyMinutes)) {
-		errs = append(errs, httpx.NewFieldError("max_weekly_minutes", "Must be at least min_weekly_minutes and target_weekly_minutes."))
+	if p.MaxWeeklyMinutes != nil && (*p.MaxWeeklyMinutes < p.MinWeeklyMinutes || (p.TargetWeeklyMinutes != nil && *p.MaxWeeklyMinutes < *p.TargetWeeklyMinutes) || *p.MaxWeeklyMinutes > maxWeeklyMinutes) {
+		errs = append(errs, httpx.NewFieldError("max_weekly_minutes", fmt.Sprintf("Must be at least min_weekly_minutes and target_weekly_minutes, and at most %d.", maxWeeklyMinutes)))
 	}
 	return errs
 }

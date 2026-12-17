@@ -156,7 +156,7 @@ func (h Handler) removePrerequisite(w http.ResponseWriter, r *http.Request, acco
 		return
 	}
 	if err := h.paths.RemovePrerequisite(r.Context(), account.LearnerID, id, prerequisiteID); err != nil {
-		respond(w, 0, nil, err)
+		writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -193,13 +193,19 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) 
 	return id, true
 }
 
-func respond(w http.ResponseWriter, status int, body any, err error) {
+func respond[T any](w http.ResponseWriter, status int, body T, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, err error) {
 	var invalid httpx.ValidationError
 	switch {
-	case err == nil:
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
 	case errors.As(err, &invalid):
 		httpx.WriteValidation(w, invalid)
 	case errors.Is(err, ErrNotFound):

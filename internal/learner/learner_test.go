@@ -3,6 +3,7 @@ package learner
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/yeremi777/language-prioritizer/internal/httpx"
@@ -44,6 +45,10 @@ func TestProfileChange(t *testing.T) {
 		{"negative budget", ProfileChange{WeeklyBudgetMinutes: set(-1)}, []string{"weekly_budget_minutes"}},
 		{"zero unit", ProfileChange{AllocationUnitMinutes: set(0)}, []string{"allocation_unit_minutes"}},
 		{"zero preferred", ProfileChange{PreferredSessionMinutes: set(0)}, []string{"preferred_session_minutes"}},
+		{"budget above a week", ProfileChange{WeeklyBudgetMinutes: set(10081)}, []string{"weekly_budget_minutes"}},
+		{"unit above a day", ProfileChange{AllocationUnitMinutes: set(1441)}, []string{"allocation_unit_minutes"}},
+		{"preferred above a day", ProfileChange{PreferredSessionMinutes: set(1441)}, []string{"preferred_session_minutes"}},
+		{"minimum above a day", ProfileChange{MinimumSessionMinutes: set(1441)}, []string{"minimum_session_minutes"}},
 		{"minimum above preferred", ProfileChange{MinimumSessionMinutes: set(46)}, []string{"minimum_session_minutes"}},
 		{"preferred below minimum", ProfileChange{PreferredSessionMinutes: set(5)}, []string{"minimum_session_minutes"}},
 		{"several", ProfileChange{TimeZone: set(""), AllocationUnitMinutes: null[int]()}, []string{"time_zone", "allocation_unit_minutes"}},
@@ -54,6 +59,13 @@ func TestProfileChange(t *testing.T) {
 				t.Fatalf("fields = %v, error = %v", got, err)
 			}
 		})
+	}
+}
+
+func TestProfileLimits(t *testing.T) {
+	got, err := ProfileChange{WeeklyBudgetMinutes: set(10080), AllocationUnitMinutes: set(1440), PreferredSessionMinutes: set(1440), MinimumSessionMinutes: set(1440)}.apply(defaultProfile)
+	if err != nil || got.WeeklyBudgetMinutes != 10080 || got.MinimumSessionMinutes != 1440 {
+		t.Fatalf("got = %+v, error = %v", got, err)
 	}
 }
 
@@ -74,6 +86,10 @@ func TestNewParticipation(t *testing.T) {
 		{"rank on paused", NewParticipation{Mode: Paused, PriorityRank: new(1)}, 2, nil, []string{"priority_rank"}},
 		{"bad mode", NewParticipation{Mode: "fluent"}, 2, nil, []string{"mode"}},
 		{"negative minimum", NewParticipation{Mode: Paused, MinWeeklyMinutes: -1}, 0, nil, []string{"min_weekly_minutes"}},
+		{"minimum above a week", NewParticipation{Mode: Paused, MinWeeklyMinutes: 10081}, 0, nil, []string{"min_weekly_minutes"}},
+		{"target above a week", NewParticipation{Mode: Paused, TargetWeeklyMinutes: new(10081)}, 0, nil, []string{"target_weekly_minutes"}},
+		{"maximum above a week", NewParticipation{Mode: Paused, MaxWeeklyMinutes: new(10081)}, 0, nil, []string{"max_weekly_minutes"}},
+		{"a full week is allowed", NewParticipation{Mode: Paused, MinWeeklyMinutes: 10080, TargetWeeklyMinutes: new(10080), MaxWeeklyMinutes: new(10080)}, 0, nil, nil},
 		{"target below minimum", NewParticipation{Mode: Paused, MinWeeklyMinutes: 30, TargetWeeklyMinutes: new(20)}, 0, nil, []string{"target_weekly_minutes"}},
 		{"maximum below target", NewParticipation{Mode: Paused, TargetWeeklyMinutes: new(90), MaxWeeklyMinutes: new(60)}, 0, nil, []string{"max_weekly_minutes"}},
 		{"maximum below minimum", NewParticipation{Mode: Paused, MinWeeklyMinutes: 30, MaxWeeklyMinutes: new(20)}, 0, nil, []string{"max_weekly_minutes"}},
@@ -110,6 +126,7 @@ func TestParticipationChange(t *testing.T) {
 		{"select path", active, ParticipationChange{LearningPathID: set(pathID)}, 3, Participation{Mode: Active, PriorityRank: new(2), TargetWeeklyMinutes: new(90), MaxWeeklyMinutes: new(120), ProficiencyLevel: new("N3"), LearningPathID: new(pathID)}, nil},
 		{"clear path", Participation{Mode: Active, PriorityRank: new(1), LearningPathID: new(pathID)}, ParticipationChange{LearningPathID: null[string]()}, 0, Participation{Mode: Active, PriorityRank: new(1)}, nil},
 		{"malformed path", active, ParticipationChange{LearningPathID: set("path-1")}, 3, Participation{}, []string{"learning_path_id"}},
+		{"uppercase path", active, ParticipationChange{LearningPathID: set(strings.ToUpper(pathID))}, 3, Participation{}, []string{"learning_path_id"}},
 		{"empty", active, ParticipationChange{}, 3, Participation{}, []string{"body"}},
 		{"rank beyond end", active, ParticipationChange{PriorityRank: set(5)}, 3, Participation{}, []string{"priority_rank"}},
 		{"null rank on active", active, ParticipationChange{PriorityRank: null[int]()}, 3, Participation{}, []string{"priority_rank"}},
@@ -117,6 +134,7 @@ func TestParticipationChange(t *testing.T) {
 		{"rank on paused", paused, ParticipationChange{PriorityRank: set(1)}, 3, Participation{}, []string{"priority_rank"}},
 		{"null mode", active, ParticipationChange{Mode: null[Mode]()}, 3, Participation{}, []string{"mode"}},
 		{"null minimum", active, ParticipationChange{MinWeeklyMinutes: null[int]()}, 3, Participation{}, []string{"min_weekly_minutes"}},
+		{"target above a week", paused, ParticipationChange{TargetWeeklyMinutes: set(10081)}, 3, Participation{}, []string{"target_weekly_minutes"}},
 		{"target above max", active, ParticipationChange{TargetWeeklyMinutes: set(150)}, 3, Participation{}, []string{"max_weekly_minutes"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

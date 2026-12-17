@@ -65,6 +65,8 @@ func TestDecodeJSON(t *testing.T) {
 		code        string
 	}{
 		{"valid", `{"name":"a"}`, 200, ""},
+		{"nul escape", `{"name":"a\u0000b"}`, 422, "VALIDATION_FAILED"},
+		{"nul escape after an escaped backslash", `{"name":"\\\u0000"}`, 422, "VALIDATION_FAILED"},
 		{"malformed", `{"name":`, 400, "MALFORMED_JSON"},
 		{"unknown field", `{"name":"a","extra":1}`, 400, "MALFORMED_JSON"},
 		{"trailing", `{"name":"a"} {}`, 400, "MALFORMED_JSON"},
@@ -160,7 +162,7 @@ func TestWriteValidation(t *testing.T) {
 func TestIsUUID(t *testing.T) {
 	for input, want := range map[string]bool{
 		"6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab": true,
-		"6F1C9A3E-0B1D-4C5E-8F2A-1234567890AB": true,
+		"6F1C9A3E-0B1D-4C5E-8F2A-1234567890AB": false,
 		"":                                     false,
 		"6f1c9a3e0b1d4c5e8f2a1234567890ab":     false,
 		"6f1c9a3e-0b1d-4c5e-8f2a-1234567890a":  false,
@@ -170,5 +172,41 @@ func TestIsUUID(t *testing.T) {
 		if got := IsUUID(input); got != want {
 			t.Errorf("IsUUID(%q) = %v, want %v", input, got, want)
 		}
+	}
+}
+
+func TestDecodeJSONKeepsEscapedBackslashBeforeU0000(t *testing.T) {
+	type body struct {
+		Name string `json:"name"`
+	}
+	w := httptest.NewRecorder()
+	got, ok := DecodeJSON[body](w, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"name":"\\u0000"}`)))
+	if !ok || got.Name != `\u0000` {
+		t.Fatalf("got = %q, ok = %v, status = %d", got.Name, ok, w.Code)
+	}
+}
+
+func TestNulInPathOrQuery(t *testing.T) {
+	h := Handler(&pingStub{}, nil, func(mux Mux) {
+		mux.HandleFunc("GET /items/{code}", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(r.PathValue("code"))) })
+	})
+	for _, tc := range []struct {
+		name, target string
+		status       int
+		want         string
+	}{
+		{"clean path", "/items/ja-JP", 200, "ja-JP"},
+		{"nul in path", "/items/ja%00JP", 404, `"NOT_FOUND"`},
+		{"nul in query value", "/items/ja-JP?language_code=ja%00", 422, `"field":"query"`},
+		{"nul in query key", "/items/ja-JP?a%00=1", 422, `"field":"query"`},
+		{"clean query", "/items/ja-JP?language_code=ja-JP", 200, "ja-JP"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.target, nil))
+			if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
+				t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+			}
+		})
 	}
 }
