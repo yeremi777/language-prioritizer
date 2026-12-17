@@ -71,7 +71,7 @@ type userBody struct {
 }
 
 func newUserBody(u User) userBody {
-	return userBody{ID: u.UserID, Email: u.Email, FirstName: u.FirstName, LastName: u.LastName}
+	return userBody{ID: u.ID, Email: u.Email, FirstName: u.FirstName, LastName: u.LastName}
 }
 
 type signInBody struct {
@@ -121,7 +121,7 @@ func (h Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := User{Email: creds.Email, FirstName: firstName, LastName: lastName}
-	user.UserID, err = h.users.Register(r.Context(), NewUser{Email: creds.Email, PasswordHash: passwordHash, FirstName: firstName, LastName: lastName}, s.digest, s.expiresAt)
+	user.ID, err = h.users.Register(r.Context(), NewUser{Email: creds.Email, PasswordHash: passwordHash, FirstName: firstName, LastName: lastName}, s.digest, s.expiresAt)
 	if errors.Is(err, ErrEmailTaken) {
 		httpx.WriteError(w, http.StatusConflict, "EMAIL_TAKEN", "Email is already registered.")
 		return
@@ -172,7 +172,7 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h Handler) logout(w http.ResponseWriter, r *http.Request, user User) {
-	if err := h.users.RevokeSession(r.Context(), user.UserID, sessionDigest(r.Header.Get("x-session-hash"))); err != nil {
+	if err := h.users.RevokeSession(r.Context(), user.ID, sessionDigest(r.Header.Get("x-session-hash"))); err != nil {
 		internalError(w, "revoke session", err)
 		return
 	}
@@ -215,11 +215,11 @@ func (h Handler) updateMe(w http.ResponseWriter, r *http.Request, user User) {
 		}
 		change.LastName.Value = &name
 	}
-	if err := h.users.UpdateUser(r.Context(), user.UserID, change); err != nil {
+	if err := h.users.UpdateUser(r.Context(), user.ID, change); err != nil {
 		internalError(w, "update user", err)
 		return
 	}
-	updated, err := h.users.User(r.Context(), user.UserID, sessionDigest(r.Header.Get("x-session-hash")))
+	updated, err := h.users.User(r.Context(), user.ID, sessionDigest(r.Header.Get("x-session-hash")))
 	if err != nil {
 		internalError(w, "load user", err)
 		return
@@ -287,7 +287,7 @@ func sessionDigest(identifier string) []byte {
 }
 
 func (h Handler) writeSignIn(w http.ResponseWriter, status int, user User, s session) {
-	token, err := signToken(h.secret, user.UserID, s.expiresAt)
+	token, err := signToken(h.secret, user.ID, s.expiresAt)
 	if err != nil {
 		internalError(w, "sign token", err)
 		return

@@ -24,7 +24,7 @@ func TestRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	user, err := repo.User(ctx, userID, first)
-	if err != nil || user.UserID != userID || user.Email != "owner@example.com" || user.FirstName != "Owner" || user.LastName != nil || user.LearnerID == "" {
+	if err != nil || user.ID != userID || user.Email != "owner@example.com" || user.FirstName != "Owner" || user.LastName != nil || user.LearnerID == "" {
 		t.Fatalf("user = %+v, error = %v", user, err)
 	}
 	var timeZone string

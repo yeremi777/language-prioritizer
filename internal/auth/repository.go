@@ -56,7 +56,7 @@ func (r Repository) User(ctx context.Context, userID string, tokenHash []byte) (
 	err := r.pool.QueryRow(ctx, `SELECT u.id, u.email, u.first_name, u.last_name, l.id FROM user_sessions s
 		JOIN users u ON u.id = s.user_id
 		JOIN learners l ON l.user_id = u.id
-		WHERE s.token_hash = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, tokenHash, userID).Scan(&u.UserID, &u.Email, &u.FirstName, &u.LastName, &u.LearnerID)
+		WHERE s.token_hash = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, tokenHash, userID).Scan(&u.ID, &u.Email, &u.FirstName, &u.LastName, &u.LearnerID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return User{}, ErrNotFound
 	}

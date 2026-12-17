@@ -2,11 +2,11 @@
 
 ## Goal
 
-Email/password users own one learner each, and learner-specific routes resolve that learner from a verified live session.
+Each user signs in with email and password and owns one learner, and learner-specific routes resolve that learner from a verified live session.
 
 ## Non-goals
 
-Password recovery, email verification, password change, rate limits, refresh tokens, Google or social sign-in, admin-created users, roles, personal access tokens, Redis, device limits, frontend login pages and cloud deployment. Profile and participation APIs are specified in [0002-learner-inputs](0002-learner-inputs.md). The health, documentation and language catalogue routes stay public and keep their current behavior.
+Sign-in recovery, email verification, password change, rate limits, refresh tokens, Google or social sign-in, admin-created users, roles, personal access tokens, Redis, device limits, frontend login pages and cloud deployment. Profile and participation APIs are specified in [0002-learner-inputs](0002-learner-inputs.md). The health, documentation and language catalogue routes stay public and keep their current behavior.
 
 ## Acceptance criteria
 

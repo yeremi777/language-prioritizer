@@ -32,10 +32,10 @@ func main() {
 }
 func register(mux httpx.Mux, pool *pgxpool.Pool, cfg config.Config) {
 	language.NewHandler(language.NewRepository(pool)).Register(mux)
-	users := auth.NewHandler(auth.NewRepository(pool), cfg.JWTSecret)
-	users.Register(mux)
-	learner.NewHandler(learner.NewRepository(pool), users.Require, cfg.MaxActiveLanguages).Register(mux)
-	learningpath.NewHandler(learningpath.NewRepository(pool), users.Require).Register(mux)
+	authHandler := auth.NewHandler(auth.NewRepository(pool), cfg.JWTSecret)
+	authHandler.Register(mux)
+	learner.NewHandler(learner.NewRepository(pool), authHandler.Require, cfg.MaxActiveLanguages).Register(mux)
+	learningpath.NewHandler(learningpath.NewRepository(pool), authHandler.Require).Register(mux)
 }
 
 func run() error {

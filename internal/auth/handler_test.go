@@ -76,7 +76,7 @@ func (f *fakeStore) User(_ context.Context, userID string, digest []byte) (User,
 	}
 	for email, u := range f.users {
 		if u.id == userID {
-			return User{UserID: userID, Email: email, FirstName: u.firstName, LastName: u.lastName, LearnerID: "learner-" + email}, nil
+			return User{ID: userID, Email: email, FirstName: u.firstName, LastName: u.lastName, LearnerID: "learner-" + email}, nil
 		}
 	}
 	return User{}, ErrNotFound

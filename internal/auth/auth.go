@@ -13,7 +13,7 @@ var (
 )
 
 type User struct {
-	UserID    string
+	ID        string
 	Email     string
 	FirstName string
 	LastName  *string
