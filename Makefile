@@ -11,7 +11,7 @@ api: db-env
 	go run ./cmd/api
 
 seed: db-env
-	go run ./cmd/seed
+	go run ./cmd/seed $(if $(name),--name=$(name))
 
 test:
 	go test ./...

@@ -79,6 +79,20 @@ func Goose(t *testing.T, dir, dsn, action string) ([]byte, error) {
 	return exec.CommandContext(ctx, "goose", "-dir", dir, "postgres", dsn, action).CombinedOutput()
 }
 
+func Lookup(t *testing.T, pool *pgxpool.Pool) func(string) (string, bool) {
+	t.Helper()
+	var name string
+	if err := pool.QueryRow(context.Background(), "SELECT current_database()").Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	return func(key string) (string, bool) {
+		if key == "DB_NAME" {
+			return name, true
+		}
+		return os.LookupEnv(key)
+	}
+}
+
 func Migrated(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool, dsn := Create(t)

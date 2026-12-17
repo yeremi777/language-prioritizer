@@ -21,7 +21,7 @@ Open `http://127.0.0.1:8080/docs` for Swagger UI. The contract at `/docs/openapi
 
 `POST /api/v1/auth/register` and `POST /api/v1/auth/login` return an `access_token` and a `session_hash`. Protected routes such as `GET /api/v1/me` and `POST /api/v1/auth/logout` require `Authorization: Bearer <access_token>` and `x-session-hash: <session_hash>`. In Swagger UI, enter both through Authorize.
 
-`make seed` inserts the language catalogue and never overwrites edited rows. `GET /api/v1/languages` lists it in code order. A signed-in learner reads and edits settings through `/api/v1/profile` and manages languages through `/api/v1/learner/languages`. Learning paths and their nodes are authored under `/api/v1/learning-paths` and `/api/v1/learning-nodes`, and `GET /api/v1/learner/languages/{code}/eligible-activities` lists the activities that can be studied next from the selected path.
+`make seed` runs every seed, and `make seed name=languages` runs one. Several names are comma separated. The `languages` seed inserts the language catalogue and never overwrites edited rows. `GET /api/v1/languages` lists it in code order. A signed-in learner reads and edits settings through `/api/v1/profile` and manages languages through `/api/v1/learner/languages`. Learning paths and their nodes are authored under `/api/v1/learning-paths` and `/api/v1/learning-nodes`, and `GET /api/v1/learner/languages/{code}/eligible-activities` lists the activities that can be studied next from the selected path.
 
 ```sh
 make test
