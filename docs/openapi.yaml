@@ -550,7 +550,6 @@ paths:
               node_type: lesson
               title: Greetings
               parent_id: 7a2d0b4f-1c2e-4d6f-9a3b-234567890abc
-              estimated_minutes: 30
               skill_tags: [vocabulary, listening]
               source_title: Genki I
               source_url: https://example.com/genki/lesson-1
@@ -1014,7 +1013,7 @@ components:
       enum: [grammar, vocabulary, listening, speaking, pronunciation, reading, writing, conversation]
     Node:
       type: object
-      required: [id, path_id, parent_id, node_type, title, description, position, estimated_minutes, source_title, source_url, notes, skill_tags, optional, repeatable, splittable, archived, completed_at, prerequisite_ids, eligible]
+      required: [id, path_id, parent_id, node_type, title, description, position, source_title, source_url, notes, skill_tags, optional, repeatable, archived, completed_at, prerequisite_ids, eligible]
       properties:
         id:
           type: string
@@ -1037,11 +1036,6 @@ components:
           minimum: 1
           maximum: 1000000
           description: Order among siblings. Gaps are allowed.
-        estimated_minutes:
-          type: [integer, 'null']
-          minimum: 1
-          maximum: 1440
-          description: Set for an activity, null for a group.
         source_title:
           type: [string, 'null']
         source_url:
@@ -1059,8 +1053,6 @@ components:
         repeatable:
           type: boolean
           description: A repeatable activity can be studied again after completion.
-        splittable:
-          type: boolean
         archived:
           type: boolean
           description: An archived node and its descendants are not eligible and are treated as complete when required.
@@ -1101,11 +1093,6 @@ components:
           minimum: 1
           maximum: 1000000
           description: Placed after the last sibling when omitted.
-        estimated_minutes:
-          type: [integer, 'null']
-          minimum: 1
-          maximum: 1440
-          description: Required for an activity and rejected for a group.
         source_title:
           type: [string, 'null']
           minLength: 1
@@ -1129,9 +1116,6 @@ components:
         repeatable:
           type: [boolean, 'null']
           description: True for revision and assessment, and false otherwise, when omitted.
-        splittable:
-          type: boolean
-          default: false
     NodeChange:
       type: object
       additionalProperties: false
@@ -1155,10 +1139,6 @@ components:
           type: integer
           minimum: 1
           maximum: 1000000
-        estimated_minutes:
-          type: [integer, 'null']
-          minimum: 1
-          maximum: 1440
         source_title:
           type: [string, 'null']
           minLength: 1
@@ -1179,8 +1159,6 @@ components:
         optional:
           type: boolean
         repeatable:
-          type: boolean
-        splittable:
           type: boolean
         archived:
           type: boolean

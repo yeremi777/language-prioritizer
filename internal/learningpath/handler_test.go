@@ -93,7 +93,7 @@ func serve(store *fakeStore, method, path, body string, authenticated bool) *htt
 }
 
 func TestRoutes(t *testing.T) {
-	const node = `{"id":"` + idB + `","path_id":"","parent_id":null,"node_type":"lesson","title":"L","description":null,"position":0,"estimated_minutes":null,"source_title":null,"source_url":null,"notes":null,"skill_tags":[],"optional":false,"repeatable":false,"splittable":false,"archived":false,"completed_at":null,"prerequisite_ids":[],"eligible":false}`
+	const node = `{"id":"` + idB + `","path_id":"","parent_id":null,"node_type":"lesson","title":"L","description":null,"position":0,"source_title":null,"source_url":null,"notes":null,"skill_tags":[],"optional":false,"repeatable":false,"archived":false,"completed_at":null,"prerequisite_ids":[],"eligible":false}`
 	for _, tc := range []struct {
 		name, method, path, body string
 		status                   int
@@ -169,6 +169,7 @@ func TestMalformedInputNeverReachesTheStore(t *testing.T) {
 		{"prerequisite body id", "POST", "/api/v1/learning-nodes/" + idB + "/prerequisites", `{"prerequisite_id":"x"}`, 422, `"field":"prerequisite_id"`},
 		{"missing prerequisite body", "POST", "/api/v1/learning-nodes/" + idB + "/prerequisites", `{}`, 422, `"field":"prerequisite_id"`},
 		{"unknown field", "POST", "/api/v1/learning-paths", `{"language_code":"ja-JP","title":"x","learner_id":"l2"}`, 400, `"MALFORMED_JSON"`},
+		{"node duration", "POST", "/api/v1/learning-paths/" + idA + "/nodes", `{"node_type":"lesson","title":"L","estimated_minutes":30}`, 400, `"MALFORMED_JSON"`},
 		{"unknown node field", "PATCH", "/api/v1/learning-nodes/" + idB, `{"path_id":"x"}`, 400, `"MALFORMED_JSON"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

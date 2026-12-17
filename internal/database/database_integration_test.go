@@ -163,37 +163,28 @@ func checkLearningPathSchema(t *testing.T, ctx context.Context, pool *pgxpool.Po
 		t.Fatal("path of another learner was selected")
 	}
 
-	insertNode := "INSERT INTO learning_nodes (path_id, parent_id, node_type, title, position, estimated_minutes) VALUES ($1, $2, $3, 'Node', 1, $4) RETURNING id"
-	node := func(pathID string, parent *string, nodeType string, minutes *int) (string, error) {
+	insertNode := "INSERT INTO learning_nodes (path_id, parent_id, node_type, title, position) VALUES ($1, $2, $3, 'Node', 1) RETURNING id"
+	node := func(pathID string, parent *string, nodeType string) (string, error) {
 		var id string
-		err := pool.QueryRow(ctx, insertNode, pathID, parent, nodeType, minutes).Scan(&id)
+		err := pool.QueryRow(ctx, insertNode, pathID, parent, nodeType).Scan(&id)
 		return id, err
 	}
-	unit, err := node(ownerPath, nil, "unit", nil)
+	unit, err := node(ownerPath, nil, "unit")
 	if err != nil {
-		t.Fatalf("group without minutes was rejected: %v", err)
+		t.Fatalf("group was rejected: %v", err)
 	}
-	lesson, err := node(ownerPath, &unit, "lesson", new(30))
+	lesson, err := node(ownerPath, &unit, "lesson")
 	if err != nil {
 		t.Fatalf("activity under a group was rejected: %v", err)
 	}
-	if _, err := node(ownerPath, nil, "unit", new(30)); err == nil {
-		t.Fatal("group with minutes was accepted")
-	}
-	if _, err := node(ownerPath, nil, "lesson", nil); err == nil {
-		t.Fatal("activity without minutes was accepted")
-	}
-	if _, err := node(ownerPath, nil, "lesson", new(0)); err == nil {
-		t.Fatal("activity with zero minutes was accepted")
-	}
-	if _, err := node(ownerPath, nil, "chapter", nil); err == nil {
+	if _, err := node(ownerPath, nil, "chapter"); err == nil {
 		t.Fatal("unknown node type was accepted")
 	}
-	otherUnit, err := node(otherPath, nil, "unit", nil)
+	otherUnit, err := node(otherPath, nil, "unit")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := node(ownerPath, &otherUnit, "lesson", new(30)); err == nil {
+	if _, err := node(ownerPath, &otherUnit, "lesson"); err == nil {
 		t.Fatal("parent from another path was accepted")
 	}
 	if err := exec("UPDATE learning_nodes SET completed_at = now() WHERE id = $1", unit); err == nil {
@@ -202,7 +193,7 @@ func checkLearningPathSchema(t *testing.T, ctx context.Context, pool *pgxpool.Po
 	if err := exec("UPDATE learning_nodes SET completed_at = now() WHERE id = $1", lesson); err != nil {
 		t.Fatalf("activity completion was rejected: %v", err)
 	}
-	sibling, err := node(ownerPath, nil, "lesson", new(15))
+	sibling, err := node(ownerPath, nil, "lesson")
 	if err != nil {
 		t.Fatal(err)
 	}

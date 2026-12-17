@@ -79,23 +79,23 @@ func TestPathChange(t *testing.T) {
 }
 
 func TestNewNode(t *testing.T) {
-	lesson, err := NewNode{Type: Lesson, Title: " Greetings ", EstimatedMinutes: new(30), SourceURL: new("https://example.com/l1"), SkillTags: []string{"grammar", "reading"}, ParentID: new(idA)}.resolve(4)
-	if err != nil || lesson.Title != "Greetings" || lesson.Position != 4 || lesson.Repeatable || lesson.Splittable || lesson.Optional || *lesson.ParentID != idA || !reflect.DeepEqual(lesson.SkillTags, []string{"grammar", "reading"}) {
+	lesson, err := NewNode{Type: Lesson, Title: " Greetings ", SourceURL: new("https://example.com/l1"), SkillTags: []string{"grammar", "reading"}, ParentID: new(idA)}.resolve(4)
+	if err != nil || lesson.Title != "Greetings" || lesson.Position != 4 || lesson.Repeatable || lesson.Optional || *lesson.ParentID != idA || !reflect.DeepEqual(lesson.SkillTags, []string{"grammar", "reading"}) {
 		t.Fatalf("lesson = %+v, error = %v", lesson, err)
 	}
 	bare, err := NewNode{Type: Unit, Title: "Unit 1"}.resolve(1)
-	if err != nil || bare.EstimatedMinutes != nil || bare.SkillTags == nil || len(bare.SkillTags) != 0 {
+	if err != nil || bare.SkillTags == nil || len(bare.SkillTags) != 0 {
 		t.Fatalf("unit = %+v, error = %v", bare, err)
 	}
 	for _, nodeType := range []NodeType{Revision, Assessment} {
-		if n, err := (NewNode{Type: nodeType, Title: "R", EstimatedMinutes: new(15)}).resolve(1); err != nil || !n.Repeatable {
+		if n, err := (NewNode{Type: nodeType, Title: "R"}).resolve(1); err != nil || !n.Repeatable {
 			t.Errorf("%s repeatable = %v, error = %v", nodeType, n.Repeatable, err)
 		}
 	}
-	if n, err := (NewNode{Type: Revision, Title: "R", EstimatedMinutes: new(15), Repeatable: new(false)}).resolve(1); err != nil || n.Repeatable {
+	if n, err := (NewNode{Type: Revision, Title: "R", Repeatable: new(false)}).resolve(1); err != nil || n.Repeatable {
 		t.Errorf("explicit repeatable false = %v, error = %v", n.Repeatable, err)
 	}
-	if n, err := (NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(15), Repeatable: new(true), Splittable: true, Optional: true, Position: new(7)}).resolve(1); err != nil || !n.Repeatable || !n.Splittable || !n.Optional || n.Position != 7 {
+	if n, err := (NewNode{Type: Lesson, Title: "L", Repeatable: new(true), Optional: true, Position: new(7)}).resolve(1); err != nil || !n.Repeatable || !n.Optional || n.Position != 7 {
 		t.Errorf("flags = %+v, error = %v", n, err)
 	}
 
@@ -106,21 +106,17 @@ func TestNewNode(t *testing.T) {
 	}{
 		{"unknown type", NewNode{Type: "chapter", Title: "C"}, []string{"node_type"}},
 		{"blank title", NewNode{Type: Unit, Title: " "}, []string{"title"}},
-		{"activity without minutes", NewNode{Type: Lesson, Title: "L"}, []string{"estimated_minutes"}},
-		{"activity zero minutes", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(0)}, []string{"estimated_minutes"}},
-		{"group with minutes", NewNode{Type: Unit, Title: "U", EstimatedMinutes: new(30)}, []string{"estimated_minutes"}},
 		{"group with source", NewNode{Type: Unit, Title: "U", SourceTitle: new("Book"), SourceURL: new("https://example.com"), Notes: new("n")}, []string{"source_title", "source_url", "notes"}},
-		{"group with tags and flags", NewNode{Type: Unit, Title: "U", SkillTags: []string{"grammar"}, Optional: true, Splittable: true, Repeatable: new(true)}, []string{"skill_tags", "optional", "repeatable", "splittable"}},
-		{"unknown tag", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SkillTags: []string{"grammar", "cooking"}}, []string{"skill_tags"}},
-		{"duplicate tag", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SkillTags: []string{"grammar", "grammar"}}, []string{"skill_tags"}},
-		{"bad url", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SourceURL: new("ftp://example.com/file")}, []string{"source_url"}},
-		{"relative url", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), SourceURL: new("/lessons/1")}, []string{"source_url"}},
-		{"minutes above a day", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(1441)}, []string{"estimated_minutes"}},
-		{"position above the limit", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Position: new(1_000_001)}, []string{"position"}},
-		{"position zero", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Position: new(0)}, []string{"position"}},
-		{"malformed parent", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), ParentID: new("unit-1")}, []string{"parent_id"}},
-		{"blank notes", NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(5), Notes: new(" ")}, []string{"notes"}},
-		{"long title", NewNode{Type: Lesson, Title: strings.Repeat("t", 201), EstimatedMinutes: new(5)}, []string{"title"}},
+		{"group with tags and flags", NewNode{Type: Unit, Title: "U", SkillTags: []string{"grammar"}, Optional: true, Repeatable: new(true)}, []string{"skill_tags", "optional", "repeatable"}},
+		{"unknown tag", NewNode{Type: Lesson, Title: "L", SkillTags: []string{"grammar", "cooking"}}, []string{"skill_tags"}},
+		{"duplicate tag", NewNode{Type: Lesson, Title: "L", SkillTags: []string{"grammar", "grammar"}}, []string{"skill_tags"}},
+		{"bad url", NewNode{Type: Lesson, Title: "L", SourceURL: new("ftp://example.com/file")}, []string{"source_url"}},
+		{"relative url", NewNode{Type: Lesson, Title: "L", SourceURL: new("/lessons/1")}, []string{"source_url"}},
+		{"position above the limit", NewNode{Type: Lesson, Title: "L", Position: new(1_000_001)}, []string{"position"}},
+		{"position zero", NewNode{Type: Lesson, Title: "L", Position: new(0)}, []string{"position"}},
+		{"malformed parent", NewNode{Type: Lesson, Title: "L", ParentID: new("unit-1")}, []string{"parent_id"}},
+		{"blank notes", NewNode{Type: Lesson, Title: "L", Notes: new(" ")}, []string{"notes"}},
+		{"long title", NewNode{Type: Lesson, Title: strings.Repeat("t", 201)}, []string{"title"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := tc.input.resolve(1); !reflect.DeepEqual(fields(err), tc.want) {
@@ -131,8 +127,8 @@ func TestNewNode(t *testing.T) {
 }
 
 func TestNodeLimits(t *testing.T) {
-	n, err := NewNode{Type: Lesson, Title: "L", EstimatedMinutes: new(1440), Position: new(1_000_000)}.resolve(1)
-	if err != nil || *n.EstimatedMinutes != 1440 || n.Position != 1_000_000 {
+	n, err := NewNode{Type: Lesson, Title: "L", Position: new(1_000_000)}.resolve(1)
+	if err != nil || n.Position != 1_000_000 {
 		t.Fatalf("node = %+v, error = %v", n, err)
 	}
 }
@@ -144,18 +140,18 @@ func TestNodeChange(t *testing.T) {
 		}
 		return 3
 	}
-	lesson := Node{ID: idB, ParentID: new(idA), Type: Lesson, Title: "Greetings", Position: 2, EstimatedMinutes: new(30), SkillTags: []string{"grammar"}}
+	lesson := Node{ID: idB, ParentID: new(idA), Type: Lesson, Title: "Greetings", Position: 2, SkillTags: []string{"grammar"}}
 	unit := Node{ID: idA, Type: Unit, Title: "Unit 1", Position: 1, SkillTags: []string{}}
 
-	got, err := NodeChange{Title: set(" Hello "), EstimatedMinutes: set(45), SourceTitle: set("Book"), Archived: set(true), SkillTags: set([]string{"listening"})}.apply(lesson, appendAt)
-	if err != nil || got.Title != "Hello" || *got.EstimatedMinutes != 45 || *got.SourceTitle != "Book" || !got.Archived || !reflect.DeepEqual(got.SkillTags, []string{"listening"}) || got.Position != 2 {
+	got, err := NodeChange{Title: set(" Hello "), SourceTitle: set("Book"), Archived: set(true), SkillTags: set([]string{"listening"})}.apply(lesson, appendAt)
+	if err != nil || got.Title != "Hello" || *got.SourceTitle != "Book" || !got.Archived || !reflect.DeepEqual(got.SkillTags, []string{"listening"}) || got.Position != 2 {
 		t.Fatalf("edit = %+v, error = %v", got, err)
 	}
 	got, err = NodeChange{ParentID: null[string]()}.apply(lesson, appendAt)
 	if err != nil || got.ParentID != nil || got.Position != 9 {
 		t.Fatalf("move to root = %+v, error = %v", got, err)
 	}
-	got, err = NodeChange{ParentID: set(idA), Position: set(1)}.apply(Node{ID: idB, Type: Lesson, Title: "L", Position: 5, EstimatedMinutes: new(30)}, appendAt)
+	got, err = NodeChange{ParentID: set(idA), Position: set(1)}.apply(Node{ID: idB, Type: Lesson, Title: "L", Position: 5}, appendAt)
 	if err != nil || *got.ParentID != idA || got.Position != 1 {
 		t.Fatalf("move with position = %+v, error = %v", got, err)
 	}
@@ -163,7 +159,7 @@ func TestNodeChange(t *testing.T) {
 	if err != nil || got.Position != 2 {
 		t.Fatalf("same parent keeps position = %+v, error = %v", got, err)
 	}
-	got, err = NodeChange{SourceTitle: null[string](), Notes: null[string]()}.apply(Node{Type: Lesson, Title: "L", Position: 1, EstimatedMinutes: new(5), SourceTitle: new("x"), Notes: new("y")}, appendAt)
+	got, err = NodeChange{SourceTitle: null[string](), Notes: null[string]()}.apply(Node{Type: Lesson, Title: "L", Position: 1, SourceTitle: new("x"), Notes: new("y")}, appendAt)
 	if err != nil || got.SourceTitle != nil || got.Notes != nil {
 		t.Fatalf("cleared = %+v, error = %v", got, err)
 	}
@@ -189,11 +185,8 @@ func TestNodeChange(t *testing.T) {
 		{"null position", lesson, NodeChange{Position: null[int]()}, []string{"position"}},
 		{"null flag", lesson, NodeChange{Optional: null[bool]()}, []string{"optional"}},
 		{"null tags", lesson, NodeChange{SkillTags: null[[]string]()}, []string{"skill_tags"}},
-		{"cleared minutes on activity", lesson, NodeChange{EstimatedMinutes: null[int]()}, []string{"estimated_minutes"}},
-		{"minutes on group", unit, NodeChange{EstimatedMinutes: set(30)}, []string{"estimated_minutes"}},
 		{"malformed parent", lesson, NodeChange{ParentID: set("unit-1")}, []string{"parent_id"}},
 		{"bad url", lesson, NodeChange{SourceURL: set("example.com")}, []string{"source_url"}},
-		{"minutes above a day", lesson, NodeChange{EstimatedMinutes: set(1441)}, []string{"estimated_minutes"}},
 		{"position above the limit", lesson, NodeChange{Position: set(1_000_001)}, []string{"position"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -80,21 +80,18 @@ CREATE TABLE learning_nodes (
     title TEXT NOT NULL CHECK (btrim(title) <> ''),
     description TEXT,
     position INTEGER NOT NULL CHECK (position > 0),
-    estimated_minutes INTEGER CHECK (estimated_minutes > 0),
     source_title TEXT,
     source_url TEXT,
     notes TEXT,
     skill_tags TEXT[] NOT NULL DEFAULT '{}',
     optional BOOLEAN NOT NULL DEFAULT false,
     repeatable BOOLEAN NOT NULL DEFAULT false,
-    splittable BOOLEAN NOT NULL DEFAULT false,
     archived BOOLEAN NOT NULL DEFAULT false,
     completed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (id, path_id),
     FOREIGN KEY (parent_id, path_id) REFERENCES learning_nodes(id, path_id),
-    CHECK ((node_type IN ('course', 'phase', 'level', 'module', 'unit')) = (estimated_minutes IS NULL)),
     CHECK (completed_at IS NULL OR node_type NOT IN ('course', 'phase', 'level', 'module', 'unit'))
 );
 

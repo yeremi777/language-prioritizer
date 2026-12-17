@@ -28,10 +28,9 @@ const (
 )
 
 const (
-	maxTitle            = 200
-	maxText             = 2000
-	maxEstimatedMinutes = 24 * 60
-	maxPosition         = 1_000_000
+	maxTitle    = 200
+	maxText     = 2000
+	maxPosition = 1_000_000
 )
 
 var skillTags = []string{"grammar", "vocabulary", "listening", "speaking", "pronunciation", "reading", "writing", "conversation"}
@@ -63,59 +62,53 @@ type PathChange struct {
 }
 
 type Node struct {
-	ID               string     `json:"id"`
-	PathID           string     `json:"path_id"`
-	ParentID         *string    `json:"parent_id"`
-	Type             NodeType   `json:"node_type"`
-	Title            string     `json:"title"`
-	Description      *string    `json:"description"`
-	Position         int        `json:"position"`
-	EstimatedMinutes *int       `json:"estimated_minutes"`
-	SourceTitle      *string    `json:"source_title"`
-	SourceURL        *string    `json:"source_url"`
-	Notes            *string    `json:"notes"`
-	SkillTags        []string   `json:"skill_tags"`
-	Optional         bool       `json:"optional"`
-	Repeatable       bool       `json:"repeatable"`
-	Splittable       bool       `json:"splittable"`
-	Archived         bool       `json:"archived"`
-	CompletedAt      *time.Time `json:"completed_at"`
-	PrerequisiteIDs  []string   `json:"prerequisite_ids"`
-	Eligible         bool       `json:"eligible"`
-	createdAt        time.Time
+	ID              string     `json:"id"`
+	PathID          string     `json:"path_id"`
+	ParentID        *string    `json:"parent_id"`
+	Type            NodeType   `json:"node_type"`
+	Title           string     `json:"title"`
+	Description     *string    `json:"description"`
+	Position        int        `json:"position"`
+	SourceTitle     *string    `json:"source_title"`
+	SourceURL       *string    `json:"source_url"`
+	Notes           *string    `json:"notes"`
+	SkillTags       []string   `json:"skill_tags"`
+	Optional        bool       `json:"optional"`
+	Repeatable      bool       `json:"repeatable"`
+	Archived        bool       `json:"archived"`
+	CompletedAt     *time.Time `json:"completed_at"`
+	PrerequisiteIDs []string   `json:"prerequisite_ids"`
+	Eligible        bool       `json:"eligible"`
+	createdAt       time.Time
 }
 
 type NewNode struct {
-	ParentID         *string  `json:"parent_id"`
-	Type             NodeType `json:"node_type"`
-	Title            string   `json:"title"`
-	Description      *string  `json:"description"`
-	Position         *int     `json:"position"`
-	EstimatedMinutes *int     `json:"estimated_minutes"`
-	SourceTitle      *string  `json:"source_title"`
-	SourceURL        *string  `json:"source_url"`
-	Notes            *string  `json:"notes"`
-	SkillTags        []string `json:"skill_tags"`
-	Optional         bool     `json:"optional"`
-	Repeatable       *bool    `json:"repeatable"`
-	Splittable       bool     `json:"splittable"`
+	ParentID    *string  `json:"parent_id"`
+	Type        NodeType `json:"node_type"`
+	Title       string   `json:"title"`
+	Description *string  `json:"description"`
+	Position    *int     `json:"position"`
+	SourceTitle *string  `json:"source_title"`
+	SourceURL   *string  `json:"source_url"`
+	Notes       *string  `json:"notes"`
+	SkillTags   []string `json:"skill_tags"`
+	Optional    bool     `json:"optional"`
+	Repeatable  *bool    `json:"repeatable"`
 }
 
 type NodeChange struct {
-	ParentID         httpx.Optional[string]   `json:"parent_id"`
-	Type             httpx.Optional[NodeType] `json:"node_type"`
-	Title            httpx.Optional[string]   `json:"title"`
-	Description      httpx.Optional[string]   `json:"description"`
-	Position         httpx.Optional[int]      `json:"position"`
-	EstimatedMinutes httpx.Optional[int]      `json:"estimated_minutes"`
-	SourceTitle      httpx.Optional[string]   `json:"source_title"`
-	SourceURL        httpx.Optional[string]   `json:"source_url"`
-	Notes            httpx.Optional[string]   `json:"notes"`
-	SkillTags        httpx.Optional[[]string] `json:"skill_tags"`
-	Optional         httpx.Optional[bool]     `json:"optional"`
-	Repeatable       httpx.Optional[bool]     `json:"repeatable"`
-	Splittable       httpx.Optional[bool]     `json:"splittable"`
-	Archived         httpx.Optional[bool]     `json:"archived"`
+	ParentID    httpx.Optional[string]   `json:"parent_id"`
+	Type        httpx.Optional[NodeType] `json:"node_type"`
+	Title       httpx.Optional[string]   `json:"title"`
+	Description httpx.Optional[string]   `json:"description"`
+	Position    httpx.Optional[int]      `json:"position"`
+	SourceTitle httpx.Optional[string]   `json:"source_title"`
+	SourceURL   httpx.Optional[string]   `json:"source_url"`
+	Notes       httpx.Optional[string]   `json:"notes"`
+	SkillTags   httpx.Optional[[]string] `json:"skill_tags"`
+	Optional    httpx.Optional[bool]     `json:"optional"`
+	Repeatable  httpx.Optional[bool]     `json:"repeatable"`
+	Archived    httpx.Optional[bool]     `json:"archived"`
 }
 
 type PrerequisiteInput struct {
@@ -179,9 +172,9 @@ func (c PathChange) apply(p Path) (Path, error) {
 func (n NewNode) resolve(appendPosition int) (Node, error) {
 	node := Node{
 		ParentID: n.ParentID, Type: n.Type, Title: strings.TrimSpace(n.Title), Description: trimmed(n.Description),
-		Position: appendPosition, EstimatedMinutes: n.EstimatedMinutes, SourceTitle: trimmed(n.SourceTitle),
+		Position: appendPosition, SourceTitle: trimmed(n.SourceTitle),
 		SourceURL: trimmed(n.SourceURL), Notes: trimmed(n.Notes), SkillTags: append([]string{}, n.SkillTags...),
-		Optional: n.Optional, Repeatable: n.Type == Revision || n.Type == Assessment, Splittable: n.Splittable,
+		Optional: n.Optional, Repeatable: n.Type == Revision || n.Type == Assessment,
 	}
 	if n.Position != nil {
 		node.Position = *n.Position
@@ -196,9 +189,9 @@ func (n NewNode) resolve(appendPosition int) (Node, error) {
 }
 
 func (c NodeChange) apply(current Node, appendPosition func(parentID *string) int) (Node, error) {
-	if !c.ParentID.Set && !c.Type.Set && !c.Title.Set && !c.Description.Set && !c.Position.Set && !c.EstimatedMinutes.Set &&
+	if !c.ParentID.Set && !c.Type.Set && !c.Title.Set && !c.Description.Set && !c.Position.Set &&
 		!c.SourceTitle.Set && !c.SourceURL.Set && !c.Notes.Set && !c.SkillTags.Set && !c.Optional.Set && !c.Repeatable.Set &&
-		!c.Splittable.Set && !c.Archived.Set {
+		!c.Archived.Set {
 		return Node{}, httpx.Invalid(httpx.NewFieldError("body", "Provide at least one field."))
 	}
 	n := current
@@ -233,9 +226,6 @@ func (c NodeChange) apply(current Node, appendPosition func(parentID *string) in
 			n.Position = *c.Position.Value
 		}
 	}
-	if c.EstimatedMinutes.Set {
-		n.EstimatedMinutes = c.EstimatedMinutes.Value
-	}
 	if c.SourceTitle.Set {
 		n.SourceTitle = trimmed(c.SourceTitle.Value)
 	}
@@ -256,7 +246,7 @@ func (c NodeChange) apply(current Node, appendPosition func(parentID *string) in
 		field string
 		in    httpx.Optional[bool]
 		out   *bool
-	}{{"optional", c.Optional, &n.Optional}, {"repeatable", c.Repeatable, &n.Repeatable}, {"splittable", c.Splittable, &n.Splittable}, {"archived", c.Archived, &n.Archived}} {
+	}{{"optional", c.Optional, &n.Optional}, {"repeatable", c.Repeatable, &n.Repeatable}, {"archived", c.Archived, &n.Archived}} {
 		if !flag.in.Set {
 			continue
 		}
@@ -308,18 +298,15 @@ func validateKind(n Node) []httpx.FieldError {
 			field   string
 			present bool
 		}{
-			{"estimated_minutes", n.EstimatedMinutes != nil}, {"source_title", n.SourceTitle != nil}, {"source_url", n.SourceURL != nil},
+			{"source_title", n.SourceTitle != nil}, {"source_url", n.SourceURL != nil},
 			{"notes", n.Notes != nil}, {"skill_tags", len(n.SkillTags) > 0}, {"optional", n.Optional},
-			{"repeatable", n.Repeatable}, {"splittable", n.Splittable},
+			{"repeatable", n.Repeatable},
 		} {
 			if f.present {
 				errs = append(errs, httpx.NewFieldError(f.field, "Only an activity has this field."))
 			}
 		}
 		return errs
-	}
-	if n.EstimatedMinutes == nil || *n.EstimatedMinutes < 1 || *n.EstimatedMinutes > maxEstimatedMinutes {
-		errs = append(errs, httpx.NewFieldError("estimated_minutes", fmt.Sprintf("Must be an integer from 1 to %d.", maxEstimatedMinutes)))
 	}
 	checkText(&errs, "source_title", n.SourceTitle, maxTitle, true)
 	if n.SourceURL != nil && !validURL(*n.SourceURL) {

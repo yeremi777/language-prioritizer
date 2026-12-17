@@ -18,7 +18,7 @@ func group(id string, opts ...func(*Node)) Node {
 }
 
 func activity(id string, opts ...func(*Node)) Node {
-	n := Node{ID: id, Type: Lesson, Position: 1, EstimatedMinutes: new(30), createdAt: epoch}
+	n := Node{ID: id, Type: Lesson, Position: 1, createdAt: epoch}
 	for _, opt := range opts {
 		opt(&n)
 	}
