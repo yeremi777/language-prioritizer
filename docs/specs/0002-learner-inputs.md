@@ -19,12 +19,12 @@ Availability windows, preferred and rest days, maximum sessions per day and sess
 ### Profile
 
 - AC-4: `GET /api/v1/profile` returns the authenticated learner's `time_zone`, `weekly_budget_minutes`, `allocation_unit_minutes`, `preferred_session_minutes` and `minimum_session_minutes`.
-- AC-5: `PATCH /api/v1/profile` updates any subset of those fields and returns the profile. `time_zone` must be an IANA zone name other than `Local`, the budget must be at least zero, the unit and both session lengths must be positive, and the resulting minimum session must not exceed the resulting preferred session. A violation returns 422 `VALIDATION_FAILED` with `details.fields` naming each invalid field, and changes nothing.
+- AC-5: `PATCH /api/v1/profile` updates any subset of those fields and returns the profile. `time_zone` must be an IANA zone name other than `Local`, the budget must be from zero to 10080 minutes, the unit and both session lengths must be from 1 to 1440 minutes, and the resulting minimum session must not exceed the resulting preferred session. A violation returns 422 `VALIDATION_FAILED` with `details.fields` naming each invalid field, and changes nothing.
 
 ### Language participation
 
 - AC-6: `GET /api/v1/learner/languages` returns the authenticated learner's participations, active ones by ascending rank, then the others by language code. Each item has `language {code, name, variant}`, `mode`, `priority_rank`, `min_weekly_minutes`, `target_weekly_minutes`, `max_weekly_minutes`, `proficiency_framework`, `proficiency_version` and `proficiency_level`.
-- AC-7: `POST /api/v1/learner/languages` with `language_code`, `mode` and optional settings returns 201 with the item. An active language takes the requested `priority_rank` and moves ranks at and below it down by one, or is appended when no rank is given. A rank outside 1 through the new active count, a rank on a non-active mode, an unknown language code, or weekly minutes that break min ≤ target ≤ max return 422. Adding a language the learner already has returns 409 `LANGUAGE_ALREADY_ADDED`.
+- AC-7: `POST /api/v1/learner/languages` with `language_code`, `mode` and optional settings returns 201 with the item. An active language takes the requested `priority_rank` and moves ranks at and below it down by one, or is appended when no rank is given. A rank outside 1 through the new active count, a rank on a non-active mode, an unknown language code, or weekly minutes that break min ≤ target ≤ max or exceed 10080 return 422. Adding a language the learner already has returns 409 `LANGUAGE_ALREADY_ADDED`.
 - AC-8: `PATCH /api/v1/learner/languages/{code}` changes any subset of mode, rank, weekly minutes and proficiency labels, and returns the item. Explicit null clears `target_weekly_minutes`, `max_weekly_minutes` and the proficiency labels. Leaving active closes the rank gap; activating inserts at the requested rank or appends; reordering an active language moves the intervening ranks. An unknown participation returns 404 `NOT_FOUND`.
 - AC-9: After every participation write the learner's active ranks are exactly 1 through the active count, and inactive participations have no rank.
 - AC-10: Activation that would exceed a positive `MAX_ACTIVE_LANGUAGES` returns 409 `ACTIVE_LANGUAGE_LIMIT_REACHED` with `details.active_count` and `details.maximum_allowed` and changes nothing. An already-active update does not count as a new activation, `0` permits unlimited activation, and concurrent activations from separate connections never exceed the cap.
@@ -32,7 +32,7 @@ Availability windows, preferred and rest days, maximum sessions per day and sess
 
 ### Catalogue seed
 
-- AC-12: `cmd/seed` inserts `id-ID` Indonesian (Indonesia), `en` English, `ja-JP` Japanese, `nl-NL` Dutch (Netherlands), `zh-CN` Mandarin (Simplified Chinese) and `yue-HK` Cantonese (Hong Kong, Traditional Chinese). Running it again changes nothing and never overwrites an edited catalogue row. It needs only the `DB_*` settings.
+- AC-12: `cmd/seed` inserts `id-ID` Indonesian (Indonesia), `en` English, `ja-JP` Japanese, `nl-NL` Dutch (Netherlands), `zh-CN` Mandarin (Simplified Chinese) and `yue-HK` Cantonese (Hong Kong, Traditional Chinese). Running it again changes nothing and never overwrites an edited catalogue row. It needs only the `DB_*` settings. `--name=<seed>[,<seed>]` runs only the named seeds, no flag runs every seed, and an unknown name fails before any database connection.
 
 ### Contract
 

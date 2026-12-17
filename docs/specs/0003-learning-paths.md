@@ -17,14 +17,14 @@ A resource catalogue, skill evidence, goals and milestones, priority scoring and
 
 ### Nodes
 
-- AC-3: `POST /api/v1/learning-paths/{id}/nodes` returns 201 with the node. `node_type` is one of the groups `course`, `phase`, `level`, `module`, `unit` or the activities `lesson`, `exercise`, `revision`, `assessment`, `practical_task`. An activity requires `estimated_minutes` greater than zero, and a group rejects it. `parent_id` must name a group in the same path. `position` defaults to one after the last sibling. Activities accept `source_title`, `source_url`, `notes`, `skill_tags` from `grammar`, `vocabulary`, `listening`, `speaking`, `pronunciation`, `reading`, `writing`, `conversation`, and the flags `optional`, `repeatable` and `splittable`. `repeatable` defaults to true for `revision` and `assessment` and false otherwise, and `splittable` defaults to false. Invalid input returns 422 with `details.fields`.
+- AC-3: `POST /api/v1/learning-paths/{id}/nodes` returns 201 with the node. `node_type` is one of the groups `course`, `phase`, `level`, `module`, `unit` or the activities `lesson`, `exercise`, `revision`, `assessment`, `practical_task`. An activity requires `estimated_minutes` from 1 to 1440, and a group rejects it. `parent_id` must name a group in the same path. `position` is from 1 to 1,000,000 and defaults to one after the last sibling. Activities accept `source_title`, `source_url`, `notes`, `skill_tags` from `grammar`, `vocabulary`, `listening`, `speaking`, `pronunciation`, `reading`, `writing`, `conversation`, and the flags `optional`, `repeatable` and `splittable`. `repeatable` defaults to true for `revision` and `assessment` and false otherwise, and `splittable` defaults to false. Invalid input returns 422 with `details.fields`.
 - AC-4: `GET /api/v1/learning-nodes/{id}` returns the node with `parent_id`, `prerequisite_ids`, `completed_at` and `eligible`. `PATCH /api/v1/learning-nodes/{id}` changes any field of AC-3 plus `archived`, re-validated after the change. `node_type` changes only within its kind. A move under the node itself or its descendant returns 422.
 - AC-5: `GET /api/v1/learning-paths/{id}/nodes` returns every node of the path in tree order: siblings by position then creation, each group followed by its descendants.
 
 ### Prerequisites
 
 - AC-6: `POST /api/v1/learning-nodes/{id}/prerequisites` with `prerequisite_id` adds the edge and returns the node. Adding an existing edge changes nothing. A self edge or an edge to another path returns 422. `DELETE /api/v1/learning-nodes/{id}/prerequisites/{prerequisite_id}` removes the edge and returns 204.
-- AC-7: An edge or a move that makes a dependency impossible to satisfy returns 409 `PREREQUISITE_CYCLE` and changes nothing. This covers direct and indirect cycles, a group requiring its own descendant or ancestor, and cycles formed through group edges.
+- AC-7: An edge, a move or a new node that makes a dependency impossible to satisfy returns 409 `PREREQUISITE_CYCLE` and changes nothing. This covers direct and indirect cycles, a group requiring its own descendant or ancestor, and cycles formed through group edges.
 - AC-8: Concurrent edge insertions on one path from separate connections never leave a cycle.
 
 ### Completion and eligibility
@@ -61,6 +61,5 @@ Demo: with a registered learner who has Japanese as an active language, create a
 - Sibling positions allow gaps and are never renumbered.
 - Cycle checks run on a graph of start and completion events of every node, so hierarchy, group edges and activity edges are checked together under a lock on the path row, as [0000-init](0000-init.md) states.
 - Archiving a selected path is rejected rather than clearing the selection silently.
-- The path, node and prerequisite tables belong to the init migration. The development database is reset before applying it, as in [0001-accounts](0001-accounts.md).
 - Node positions start at 1, like priority ranks. Siblings with equal positions are ordered by creation time, then by ID.
 - Path and node writes lock the path row, and path archiving also locks the learner row, so edge edits and path selection are serialized.
