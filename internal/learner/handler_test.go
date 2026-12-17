@@ -57,13 +57,13 @@ func (f *fakeStore) UpdateParticipation(_ context.Context, learnerID, code strin
 	return p, f.record(call{learnerID: learnerID, code: code, maxActive: maxActive})
 }
 
-func requireStub(next func(http.ResponseWriter, *http.Request, auth.Account)) http.HandlerFunc {
+func requireStub(next func(http.ResponseWriter, *http.Request, auth.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-test-learner") == "" {
 			httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Valid bearer token and x-session-hash are required.")
 			return
 		}
-		next(w, r, auth.Account{LearnerID: r.Header.Get("x-test-learner")})
+		next(w, r, auth.User{LearnerID: r.Header.Get("x-test-learner")})
 	}
 }
 

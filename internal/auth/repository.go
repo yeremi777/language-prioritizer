@@ -51,16 +51,16 @@ func (r Repository) CreateSession(ctx context.Context, userID string, tokenHash 
 	return err
 }
 
-func (r Repository) Account(ctx context.Context, userID string, tokenHash []byte) (Account, error) {
-	var a Account
+func (r Repository) User(ctx context.Context, userID string, tokenHash []byte) (User, error) {
+	var u User
 	err := r.pool.QueryRow(ctx, `SELECT u.id, u.email, u.first_name, u.last_name, l.id FROM user_sessions s
 		JOIN users u ON u.id = s.user_id
 		JOIN learners l ON l.user_id = u.id
-		WHERE s.token_hash = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, tokenHash, userID).Scan(&a.UserID, &a.Email, &a.FirstName, &a.LastName, &a.LearnerID)
+		WHERE s.token_hash = $1 AND s.user_id = $2 AND s.revoked_at IS NULL AND s.expires_at > now()`, tokenHash, userID).Scan(&u.UserID, &u.Email, &u.FirstName, &u.LastName, &u.LearnerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Account{}, ErrNotFound
+		return User{}, ErrNotFound
 	}
-	return a, err
+	return u, err
 }
 
 func (r Repository) RevokeSession(ctx context.Context, userID string, tokenHash []byte) error {
@@ -68,7 +68,7 @@ func (r Repository) RevokeSession(ctx context.Context, userID string, tokenHash 
 	return err
 }
 
-func (r Repository) UpdateAccount(ctx context.Context, userID string, change AccountChange) error {
+func (r Repository) UpdateUser(ctx context.Context, userID string, change UserChange) error {
 	_, err := r.pool.Exec(ctx, `UPDATE users SET first_name = COALESCE($2, first_name),
 		last_name = CASE WHEN $3 THEN $4 ELSE last_name END, updated_at = now() WHERE id = $1`, userID, change.FirstName, change.LastName.Set, change.LastName.Value)
 	return err

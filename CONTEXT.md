@@ -4,7 +4,7 @@ Language Prioritizer distributes a learner's available study time across languag
 
 ## Language
 
-**User** is an account identity used to sign in.
+**User** is the identity a person signs in with. Avoid: account.
 
 **Learner** is the study profile whose goals, availability and history determine a plan.
 

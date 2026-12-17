@@ -11,8 +11,8 @@ tags:
     description: Service and database status.
   - name: auth
     description: Registration, sign-in and sign-out with email and password.
-  - name: account
-    description: The signed-in account.
+  - name: user
+    description: The signed-in user.
   - name: profile
     description: The signed-in learner's planning settings.
   - name: languages
@@ -40,7 +40,7 @@ paths:
   /api/v1/auth/register:
     post:
       tags: [auth]
-      summary: Register an account.
+      summary: Register a user.
       description: The user, an empty learner profile and a signed-in session are created together.
       requestBody:
         required: true
@@ -55,7 +55,7 @@ paths:
               last_name: Smith
       responses:
         '201':
-          description: The account was created and signed in.
+          description: The user was created and signed in.
           content:
             application/json:
               schema:
@@ -82,7 +82,7 @@ paths:
     post:
       tags: [auth]
       summary: Sign in.
-      description: A new session is started, independent of the account's other sessions.
+      description: A new session is started, independent of the user's other sessions.
       requestBody:
         required: true
         content:
@@ -121,7 +121,7 @@ paths:
     post:
       tags: [auth]
       summary: Sign out.
-      description: The presenting session is ended. Other sessions of the account are not affected.
+      description: The presenting session is ended. Other sessions of the user are not affected.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -134,8 +134,8 @@ paths:
           $ref: '#/components/responses/InternalError'
   /api/v1/me:
     get:
-      tags: [account]
-      summary: Current account.
+      tags: [user]
+      summary: Current user.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -151,8 +151,8 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
     patch:
-      tags: [account]
-      summary: Update account.
+      tags: [user]
+      summary: Update user.
       description: The provided fields are updated. A nullable field is cleared by an explicit null.
       security:
         - bearerAuth: []
@@ -162,13 +162,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountChange'
+              $ref: '#/components/schemas/UserChange'
             example:
               first_name: Jack
               last_name: null
       responses:
         '200':
-          description: The updated account is returned.
+          description: The updated user is returned.
           content:
             application/json:
               schema:
@@ -1214,7 +1214,7 @@ components:
           type: [string, 'null']
           minLength: 1
           maxLength: 100
-    AccountChange:
+    UserChange:
       type: object
       additionalProperties: false
       minProperties: 1

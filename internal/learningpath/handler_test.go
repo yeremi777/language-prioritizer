@@ -71,13 +71,13 @@ func (f *fakeStore) EligibleActivities(_ context.Context, learnerID, languageCod
 	return []Node{}, f.record("EligibleActivities " + learnerID + " " + languageCode)
 }
 
-func guardStub(next func(http.ResponseWriter, *http.Request, auth.Account)) http.HandlerFunc {
+func guardStub(next func(http.ResponseWriter, *http.Request, auth.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-test-learner") == "" {
 			httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Valid bearer token and x-session-hash are required.")
 			return
 		}
-		next(w, r, auth.Account{LearnerID: r.Header.Get("x-test-learner")})
+		next(w, r, auth.User{LearnerID: r.Header.Get("x-test-learner")})
 	}
 }
 

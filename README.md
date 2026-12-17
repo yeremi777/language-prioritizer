@@ -1,6 +1,6 @@
 # Language Prioritizer
 
-A Go backend for language study planning. The backend provides email/password accounts, learner settings, language participation with an active-language limit, learning paths with prerequisites and eligible activities, a language catalogue seed, a database health check, and an OpenAPI contract.
+A Go backend for language study planning. The backend provides email/password sign-in, learner settings, language participation with an active-language limit, learning paths with prerequisites and eligible activities, a language catalogue seed, a database health check, and an OpenAPI contract.
 
 ## Local setup
 

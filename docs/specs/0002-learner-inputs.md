@@ -2,15 +2,15 @@
 
 ## Goal
 
-A signed-in user can name their account, edit their learner profile and manage their language participation within the active-language cap, from a seeded language catalogue.
+A signed-in user can set their name, edit their learner profile and manage their language participation within the active-language cap, from a seeded language catalogue.
 
 ## Non-goals
 
-Availability windows, preferred and rest days, maximum sessions per day and session spacing belong to M5 scheduling. Seeding a learner's participations, deleting a participation, catalogue editing through the API, email or password change, and per-learner active-language limits are excluded. The auth guard, session behavior and public routes of [0001-accounts](0001-accounts.md) keep their behavior.
+Availability windows, preferred and rest days, maximum sessions per day and session spacing belong to M5 scheduling. Seeding a learner's participations, deleting a participation, catalogue editing through the API, email or password change, and per-learner active-language limits are excluded. The auth guard, session behavior and public routes of [0001-users](0001-users.md) keep their behavior.
 
 ## Acceptance criteria
 
-### Account names and timestamps
+### User names and timestamps
 
 - AC-1: `users`, `learners` and `learner_languages` have `created_at` and `updated_at` columns, and every update through the API sets `updated_at` to the time of the update. `users` has `first_name TEXT NOT NULL` and nullable `last_name TEXT`. These columns belong to the init migration.
 - AC-2: Register requires `first_name` and accepts an optional `last_name`. Both are trimmed, must be 1 to 100 characters, and violations return 422 `VALIDATION_FAILED`. Register, login and `GET /api/v1/me` return the user as `{id, email, first_name, last_name}`, with `last_name` null when absent.
@@ -52,7 +52,7 @@ Demo: after resetting the development database, run `make migrate-up`, `make see
 
 ## Decisions so far
 
-- The seed fills only the language catalogue. The owner adds their own participations through the API, so the seed has no account coupling.
+- The seed fills only the language catalogue. The owner adds their own participations through the API, so the seed has no user coupling.
 - Users have a required first name and an optional last name. Single-name people, common in Indonesia, can register.
 - `created_at` and `updated_at` live on every mutable table for consistency. The application sets `updated_at` in each update statement.
 - Participations are addressed by language code because a participation is keyed by learner and language.

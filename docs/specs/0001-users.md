@@ -1,12 +1,12 @@
-# Accounts and learner ownership
+# Users and learner ownership
 
 ## Goal
 
-Email/password accounts own one learner each, and learner-specific routes resolve that learner from a verified live session.
+Email/password users own one learner each, and learner-specific routes resolve that learner from a verified live session.
 
 ## Non-goals
 
-Account recovery, email verification, password change, rate limits, refresh tokens, Google or social sign-in, admin-created accounts, roles, personal access tokens, Redis, device limits, frontend login pages and cloud deployment. Profile and participation APIs are specified in [0002-learner-inputs](0002-learner-inputs.md). The health, documentation and language catalogue routes stay public and keep their current behavior.
+Password recovery, email verification, password change, rate limits, refresh tokens, Google or social sign-in, admin-created users, roles, personal access tokens, Redis, device limits, frontend login pages and cloud deployment. Profile and participation APIs are specified in [0002-learner-inputs](0002-learner-inputs.md). The health, documentation and language catalogue routes stay public and keep their current behavior.
 
 ## Acceptance criteria
 
@@ -37,12 +37,12 @@ Demo: after resetting the development database and running `make migrate-up` and
 
 ## Decisions so far
 
-- Keep `users`, `user_sessions`, and `learners` as distinct records. A user is an account identity; a learner holds study settings and history. Enforce one learner per user with a unique foreign key. Existing learner-owned records keep their `learner_id` foreign key.
+- Keep `users`, `user_sessions`, and `learners` as distinct records. A user is a sign-in identity; a learner holds study settings and history. Enforce one learner per user with a unique foreign key. Existing learner-owned records keep their `learner_id` foreign key.
 - Protected requests present `Authorization: Bearer <jwt>` and `x-session-hash: <session identifier>`. The latter is an independent random session identifier, despite its header name. Verify the JWT signature and expiry, then require a matching live session owned by the JWT subject. Resolve the learner from that user on the server. A client-supplied learner ID never selects another person's data.
 - Create independent sessions for different browser sign-ins. Logging out one session ends that session only. Keep Swagger and Postman usable with the two authentication headers.
 - Retain Go `net/http`, pgx, plain SQL, Goose and the existing `cmd/api` and `internal` conventions. Password hashing and JWT signing use the standard library, so no dependency is added.
-- Accounts are created by public email/password self-registration. Admin-created accounts were rejected because each new person would need shell access. Google ID tokens were rejected because a localhost deployment would need an OAuth client, network access and JWKS verification.
-- Registration also signs the user in, so a new account needs one request before using protected routes.
+- Users are created by public email/password self-registration. Admin-created users were rejected because each new person would need shell access. Google ID tokens were rejected because a localhost deployment would need an OAuth client, network access and JWKS verification.
+- Registration also signs the user in, so a new user needs one request before using protected routes.
 - Sessions last 30 days without refresh tokens. The owner chose the simplest flow for a personal project; signing in again after expiry is acceptable.
 - A new learner starts with no languages, the schema defaults and time zone `UTC`. The learner changes the time zone through the profile API and adds languages through the participation API.
 - Unknown-email logins verify against a fixed dummy hash, so response time does not reveal registered emails.

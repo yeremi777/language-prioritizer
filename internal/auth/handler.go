@@ -24,18 +24,18 @@ type store interface {
 	Register(ctx context.Context, user NewUser, tokenHash []byte, expiresAt time.Time) (string, error)
 	Credentials(ctx context.Context, email string) (string, string, error)
 	CreateSession(ctx context.Context, userID string, tokenHash []byte, expiresAt time.Time) error
-	Account(ctx context.Context, userID string, tokenHash []byte) (Account, error)
+	User(ctx context.Context, userID string, tokenHash []byte) (User, error)
 	RevokeSession(ctx context.Context, userID string, tokenHash []byte) error
-	UpdateAccount(ctx context.Context, userID string, change AccountChange) error
+	UpdateUser(ctx context.Context, userID string, change UserChange) error
 }
 
 type Handler struct {
-	accounts store
-	secret   []byte
+	users  store
+	secret []byte
 }
 
-func NewHandler(accounts store, secret []byte) Handler {
-	return Handler{accounts: accounts, secret: secret}
+func NewHandler(users store, secret []byte) Handler {
+	return Handler{users: users, secret: secret}
 }
 
 func (h Handler) Register(mux httpx.Mux) {
@@ -58,7 +58,7 @@ type registration struct {
 	LastName  *string `json:"last_name"`
 }
 
-type accountPatch struct {
+type userPatch struct {
 	FirstName httpx.Optional[string] `json:"first_name"`
 	LastName  httpx.Optional[string] `json:"last_name"`
 }
@@ -70,8 +70,8 @@ type userBody struct {
 	LastName  *string `json:"last_name"`
 }
 
-func newUserBody(a Account) userBody {
-	return userBody{ID: a.UserID, Email: a.Email, FirstName: a.FirstName, LastName: a.LastName}
+func newUserBody(u User) userBody {
+	return userBody{ID: u.UserID, Email: u.Email, FirstName: u.FirstName, LastName: u.LastName}
 }
 
 type signInBody struct {
@@ -120,8 +120,8 @@ func (h Handler) register(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "create session", err)
 		return
 	}
-	account := Account{Email: creds.Email, FirstName: firstName, LastName: lastName}
-	account.UserID, err = h.accounts.Register(r.Context(), NewUser{Email: creds.Email, PasswordHash: passwordHash, FirstName: firstName, LastName: lastName}, s.digest, s.expiresAt)
+	user := User{Email: creds.Email, FirstName: firstName, LastName: lastName}
+	user.UserID, err = h.users.Register(r.Context(), NewUser{Email: creds.Email, PasswordHash: passwordHash, FirstName: firstName, LastName: lastName}, s.digest, s.expiresAt)
 	if errors.Is(err, ErrEmailTaken) {
 		httpx.WriteError(w, http.StatusConflict, "EMAIL_TAKEN", "Email is already registered.")
 		return
@@ -130,7 +130,7 @@ func (h Handler) register(w http.ResponseWriter, r *http.Request) {
 		internalError(w, "register", err)
 		return
 	}
-	h.writeSignIn(w, http.StatusCreated, account, s)
+	h.writeSignIn(w, http.StatusCreated, user, s)
 }
 
 func (h Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +142,7 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	userID, passwordHash, err := h.accounts.Credentials(r.Context(), input.Email)
+	userID, passwordHash, err := h.users.Credentials(r.Context(), input.Email)
 	if errors.Is(err, ErrNotFound) {
 		passwordHash, err = dummyPasswordHash()
 		userID = ""
@@ -157,38 +157,38 @@ func (h Handler) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := newSession()
 	if err == nil {
-		err = h.accounts.CreateSession(r.Context(), userID, s.digest, s.expiresAt)
+		err = h.users.CreateSession(r.Context(), userID, s.digest, s.expiresAt)
 	}
 	if err != nil {
 		internalError(w, "create session", err)
 		return
 	}
-	account, err := h.accounts.Account(r.Context(), userID, s.digest)
+	user, err := h.users.User(r.Context(), userID, s.digest)
 	if err != nil {
-		internalError(w, "load account", err)
+		internalError(w, "load user", err)
 		return
 	}
-	h.writeSignIn(w, http.StatusOK, account, s)
+	h.writeSignIn(w, http.StatusOK, user, s)
 }
 
-func (h Handler) logout(w http.ResponseWriter, r *http.Request, account Account) {
-	if err := h.accounts.RevokeSession(r.Context(), account.UserID, sessionDigest(r.Header.Get("x-session-hash"))); err != nil {
+func (h Handler) logout(w http.ResponseWriter, r *http.Request, user User) {
+	if err := h.users.RevokeSession(r.Context(), user.UserID, sessionDigest(r.Header.Get("x-session-hash"))); err != nil {
 		internalError(w, "revoke session", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h Handler) me(w http.ResponseWriter, _ *http.Request, account Account) {
+func (h Handler) me(w http.ResponseWriter, _ *http.Request, user User) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(struct {
 		User      userBody `json:"user"`
 		LearnerID string   `json:"learner_id"`
-	}{newUserBody(account), account.LearnerID})
+	}{newUserBody(user), user.LearnerID})
 }
 
-func (h Handler) updateMe(w http.ResponseWriter, r *http.Request, account Account) {
-	input, ok := httpx.DecodeJSON[accountPatch](w, r)
+func (h Handler) updateMe(w http.ResponseWriter, r *http.Request, user User) {
+	input, ok := httpx.DecodeJSON[userPatch](w, r)
 	if !ok {
 		return
 	}
@@ -196,7 +196,7 @@ func (h Handler) updateMe(w http.ResponseWriter, r *http.Request, account Accoun
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "Provide at least one field.")
 		return
 	}
-	change := AccountChange{LastName: input.LastName}
+	change := UserChange{LastName: input.LastName}
 	if input.FirstName.Set {
 		if input.FirstName.Value == nil {
 			httpx.WriteError(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "first_name cannot be null.")
@@ -215,19 +215,19 @@ func (h Handler) updateMe(w http.ResponseWriter, r *http.Request, account Accoun
 		}
 		change.LastName.Value = &name
 	}
-	if err := h.accounts.UpdateAccount(r.Context(), account.UserID, change); err != nil {
-		internalError(w, "update account", err)
+	if err := h.users.UpdateUser(r.Context(), user.UserID, change); err != nil {
+		internalError(w, "update user", err)
 		return
 	}
-	updated, err := h.accounts.Account(r.Context(), account.UserID, sessionDigest(r.Header.Get("x-session-hash")))
+	updated, err := h.users.User(r.Context(), user.UserID, sessionDigest(r.Header.Get("x-session-hash")))
 	if err != nil {
-		internalError(w, "load account", err)
+		internalError(w, "load user", err)
 		return
 	}
 	h.me(w, r, updated)
 }
 
-func (h Handler) Require(next func(http.ResponseWriter, *http.Request, Account)) http.HandlerFunc {
+func (h Handler) Require(next func(http.ResponseWriter, *http.Request, User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		identifier := r.Header.Get("x-session-hash")
@@ -236,7 +236,7 @@ func (h Handler) Require(next func(http.ResponseWriter, *http.Request, Account))
 			unauthenticated(w)
 			return
 		}
-		account, err := h.accounts.Account(r.Context(), userID, sessionDigest(identifier))
+		user, err := h.users.User(r.Context(), userID, sessionDigest(identifier))
 		if errors.Is(err, ErrNotFound) {
 			unauthenticated(w)
 			return
@@ -245,7 +245,7 @@ func (h Handler) Require(next func(http.ResponseWriter, *http.Request, Account))
 			internalError(w, "load session", err)
 			return
 		}
-		next(w, r, account)
+		next(w, r, user)
 	}
 }
 
@@ -286,15 +286,15 @@ func sessionDigest(identifier string) []byte {
 	return digest[:]
 }
 
-func (h Handler) writeSignIn(w http.ResponseWriter, status int, account Account, s session) {
-	token, err := signToken(h.secret, account.UserID, s.expiresAt)
+func (h Handler) writeSignIn(w http.ResponseWriter, status int, user User, s session) {
+	token, err := signToken(h.secret, user.UserID, s.expiresAt)
 	if err != nil {
 		internalError(w, "sign token", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(signInBody{AccessToken: token, SessionHash: s.identifier, ExpiresAt: s.expiresAt.UTC(), User: newUserBody(account)})
+	_ = json.NewEncoder(w).Encode(signInBody{AccessToken: token, SessionHash: s.identifier, ExpiresAt: s.expiresAt.UTC(), User: newUserBody(user)})
 }
 
 func unauthenticated(w http.ResponseWriter) {
