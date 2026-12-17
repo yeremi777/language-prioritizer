@@ -6,7 +6,6 @@ Claim an open review by adding your name. Link the result when finished.
 
 | Task | State | Owner | Handoff |
 |---|---|---|---|
-| Draft scoring contract | Draft available | Codex | [0004 priority scoring](specs/0004-priority-scoring.md) includes input sources, proposed rules and expected scores. |
-| Review scoring policy | Ready | Unclaimed | Check rank scaling, partial history and unknown-weight redistribution against the product spec. Record accepted rules or revisions in 0004. |
-| Validate scoring examples | Ready in parallel | Unclaimed | Recalculate fixtures, check them against 0002 and 0003, and record discrepancies in 0004. |
-| Plan weekly allocation | Waiting for scoring review | Unclaimed | Use the reviewed score contract to specify budget, minimums, caps, ties and rounding. |
+| Settle scoring requirements | Complete | Codex and user | [0004 priority scoring](specs/0004-priority-scoring.md) specifies rank, five signals, daily targets and acceptance examples. |
+| Specify weekly allocation | Ready | Unclaimed | Use PRD §11 and 0004 to specify protected minimums, target proportions, bounded flexible minutes, caps, budget conflicts and deterministic rounding. |
+| Specify scheduling | After allocation contract | Unclaimed | Translate allocations and preferred days into achievable daily targets. Report unscheduled minutes. |
