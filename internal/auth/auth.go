@@ -2,6 +2,7 @@ package auth
 
 import (
 	"errors"
+	"net/http"
 
 	"github.com/yeremi777/language-prioritizer/internal/httpx"
 )
@@ -23,6 +24,8 @@ type AccountChange struct {
 	FirstName *string
 	LastName  httpx.Optional[string]
 }
+
+type Guard func(func(http.ResponseWriter, *http.Request, Account)) http.HandlerFunc
 
 type NewUser struct {
 	Email        string

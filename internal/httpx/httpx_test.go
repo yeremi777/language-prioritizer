@@ -120,6 +120,20 @@ func TestWriteErrorDetails(t *testing.T) {
 	}
 }
 
+func TestRootGreets(t *testing.T) {
+	h := Handler(&pingStub{}, nil, nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != 200 || w.Body.String() != "Hello World" || w.Header().Get("Content-Type") != "text/plain; charset=utf-8" || w.Header().Get("Location") != "" {
+		t.Fatalf("root = %d %q %q", w.Code, w.Body.String(), w.Header().Get("Content-Type"))
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/", nil))
+	if w.Code != 405 || w.Header().Get("Allow") != "GET" {
+		t.Fatalf("POST / = %d allow=%q", w.Code, w.Header().Get("Allow"))
+	}
+}
+
 func TestDocsPage(t *testing.T) {
 	h := Handler(&pingStub{}, []byte("openapi: 3.1.0"), nil)
 	for _, path := range []string{"/docs", "/docs/", "/docs/index.html"} {
@@ -130,6 +144,31 @@ func TestDocsPage(t *testing.T) {
 			if w.Code != 200 || !strings.Contains(body, part) {
 				t.Fatalf("%s status=%d missing %q", path, w.Code, part)
 			}
+		}
+	}
+}
+
+func TestWriteValidation(t *testing.T) {
+	w := httptest.NewRecorder()
+	WriteValidation(w, Invalid(NewFieldError("title", "Must not be blank."), NewFieldError("position", "Must be at least 1.")))
+	want := `{"error":{"code":"VALIDATION_FAILED","details":{"fields":[{"field":"title","message":"Must not be blank."},{"field":"position","message":"Must be at least 1."}]},"message":"Request has invalid fields."}}`
+	if w.Code != 422 || strings.TrimSpace(w.Body.String()) != want {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestIsUUID(t *testing.T) {
+	for input, want := range map[string]bool{
+		"6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab": true,
+		"6F1C9A3E-0B1D-4C5E-8F2A-1234567890AB": true,
+		"":                                     false,
+		"6f1c9a3e0b1d4c5e8f2a1234567890ab":     false,
+		"6f1c9a3e-0b1d-4c5e-8f2a-1234567890a":  false,
+		"6f1c9a3e-0b1d-4c5e-8f2a-1234567890ag": false,
+		"not-a-uuid":                           false,
+	} {
+		if got := IsUUID(input); got != want {
+			t.Errorf("IsUUID(%q) = %v, want %v", input, got, want)
 		}
 	}
 }

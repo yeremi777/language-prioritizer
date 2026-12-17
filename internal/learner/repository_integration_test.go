@@ -225,3 +225,48 @@ func TestConcurrentActivationRespectsCap(t *testing.T) {
 		t.Fatalf("ranks are not 1..3: %v", got)
 	}
 }
+
+func TestSelectLearningPath(t *testing.T) {
+	pool := dbtest.Migrated(t)
+	seedLanguages(t, pool)
+	repo := NewRepository(pool)
+	ctx := context.Background()
+	owner := newLearner(t, pool, "owner@example.com")
+	other := newLearner(t, pool, "other@example.com")
+	newPath := func(learnerID, code string, archived bool) string {
+		t.Helper()
+		var id string
+		if err := pool.QueryRow(ctx, "INSERT INTO learning_paths (learner_id, language_code, title, archived) VALUES ($1, $2, 'Path', $3) RETURNING id", learnerID, code, archived).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	for _, code := range []string{"ja-JP", "nl-NL"} {
+		if _, err := repo.AddParticipation(ctx, owner, NewParticipation{LanguageCode: code, Mode: Active}, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	japanese, dutch := newPath(owner, "ja-JP", false), newPath(owner, "nl-NL", false)
+	archived, foreign := newPath(owner, "ja-JP", true), newPath(other, "ja-JP", false)
+
+	got, err := repo.UpdateParticipation(ctx, owner, "ja-JP", ParticipationChange{LearningPathID: set(japanese)}, 5)
+	if err != nil || got.LearningPathID == nil || *got.LearningPathID != japanese {
+		t.Fatalf("select = %+v, error = %v", got, err)
+	}
+	items, err := repo.Participations(ctx, owner)
+	if err != nil || items[0].LearningPathID == nil || *items[0].LearningPathID != japanese || items[1].LearningPathID != nil {
+		t.Fatalf("listed = %+v, error = %v", items, err)
+	}
+	for name, id := range map[string]string{"other language": dutch, "archived": archived, "other learner": foreign, "unknown": "6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab"} {
+		if _, err := repo.UpdateParticipation(ctx, owner, "ja-JP", ParticipationChange{LearningPathID: set(id)}, 5); !reflect.DeepEqual(fields(err), []string{"learning_path_id"}) {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+	if got, err := repo.UpdateParticipation(ctx, owner, "ja-JP", ParticipationChange{LearningPathID: set(japanese)}, 5); err != nil || *got.LearningPathID != japanese {
+		t.Fatalf("selection changed by rejected updates = %+v, error = %v", got, err)
+	}
+	got, err = repo.UpdateParticipation(ctx, owner, "ja-JP", ParticipationChange{LearningPathID: null[string]()}, 5)
+	if err != nil || got.LearningPathID != nil {
+		t.Fatalf("clear = %+v, error = %v", got, err)
+	}
+}

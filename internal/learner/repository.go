@@ -6,11 +6,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/yeremi777/language-prioritizer/internal/httpx"
 	"github.com/yeremi777/language-prioritizer/internal/language"
 )
 
 const participationColumns = `SELECT ll.language_code, l.name, l.variant, ll.mode, ll.priority_rank, ll.min_weekly_minutes,
-	ll.target_weekly_minutes, ll.max_weekly_minutes, ll.proficiency_framework, ll.proficiency_version, ll.proficiency_level
+	ll.target_weekly_minutes, ll.max_weekly_minutes, ll.proficiency_framework, ll.proficiency_version, ll.proficiency_level, ll.learning_path_id
 	FROM learner_languages ll JOIN languages l ON l.code = ll.language_code`
 
 type Repository struct{ pool *pgxpool.Pool }
@@ -69,7 +70,7 @@ func (r Repository) AddParticipation(ctx context.Context, learnerID string, inpu
 	var lang language.Language
 	err = tx.QueryRow(ctx, "SELECT code, name, variant FROM languages WHERE code = $1", input.LanguageCode).Scan(&lang.Code, &lang.Name, &lang.Variant)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Participation{}, ValidationError{[]FieldError{{"language_code", "Must be a code from GET /api/v1/languages."}}}
+		return Participation{}, httpx.Invalid(httpx.NewFieldError("language_code", "Must be a code from GET /api/v1/languages."))
 	}
 	if err != nil {
 		return Participation{}, err
@@ -124,11 +125,22 @@ func (r Repository) UpdateParticipation(ctx context.Context, learnerID, code str
 	if err := shiftRanks(ctx, tx, learnerID, code, current.PriorityRank, next.PriorityRank); err != nil {
 		return Participation{}, err
 	}
+	if change.LearningPathID.Value != nil {
+		var selectable bool
+		err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM learning_paths WHERE id = $1 AND learner_id = $2 AND language_code = $3 AND NOT archived)",
+			*change.LearningPathID.Value, learnerID, code).Scan(&selectable)
+		if err != nil {
+			return Participation{}, err
+		}
+		if !selectable {
+			return Participation{}, httpx.Invalid(httpx.NewFieldError("learning_path_id", "Must be an unarchived path of this learner for this language."))
+		}
+	}
 	if _, err := tx.Exec(ctx, `UPDATE learner_languages SET mode = $3, priority_rank = $4, min_weekly_minutes = $5, target_weekly_minutes = $6,
-		max_weekly_minutes = $7, proficiency_framework = $8, proficiency_version = $9, proficiency_level = $10, updated_at = now()
+		max_weekly_minutes = $7, proficiency_framework = $8, proficiency_version = $9, proficiency_level = $10, learning_path_id = $11, updated_at = now()
 		WHERE learner_id = $1 AND language_code = $2`,
 		learnerID, code, next.Mode, next.PriorityRank, next.MinWeeklyMinutes, next.TargetWeeklyMinutes, next.MaxWeeklyMinutes,
-		next.ProficiencyFramework, next.ProficiencyVersion, next.ProficiencyLevel); err != nil {
+		next.ProficiencyFramework, next.ProficiencyVersion, next.ProficiencyLevel, next.LearningPathID); err != nil {
 		return Participation{}, err
 	}
 	return next, tx.Commit(ctx)
@@ -176,6 +188,6 @@ func scanProfile(row pgx.Row) (Profile, error) {
 func scanParticipation(row pgx.Row) (Participation, error) {
 	var p Participation
 	err := row.Scan(&p.Language.Code, &p.Language.Name, &p.Language.Variant, &p.Mode, &p.PriorityRank, &p.MinWeeklyMinutes,
-		&p.TargetWeeklyMinutes, &p.MaxWeeklyMinutes, &p.ProficiencyFramework, &p.ProficiencyVersion, &p.ProficiencyLevel)
+		&p.TargetWeeklyMinutes, &p.MaxWeeklyMinutes, &p.ProficiencyFramework, &p.ProficiencyVersion, &p.ProficiencyLevel, &p.LearningPathID)
 	return p, err
 }

@@ -5,6 +5,8 @@ info:
   description: Language planning backend.
 security: []
 tags:
+  - name: root
+    description: Service greeting.
   - name: health
     description: Service and database status.
   - name: auth
@@ -17,12 +19,29 @@ tags:
     description: The language catalogue.
   - name: learner-languages
     description: The signed-in learner's languages, modes, priority ranks and weekly minutes.
+  - name: learning-paths
+    description: Learning paths of the signed-in learner, one of which is selected per language.
+  - name: learning-nodes
+    description: Groups and activities of a path, their prerequisites, completion and eligibility.
 paths:
+  /:
+    get:
+      tags: [root]
+      summary: Greet.
+      description: A plain text greeting is returned.
+      responses:
+        '200':
+          description: The greeting was returned.
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: Hello World
   /api/v1/auth/register:
     post:
       tags: [auth]
       summary: Register an account.
-      description: Creates a user, its empty learner profile and a signed-in session in one step. The email is lowercased and all text fields are trimmed.
+      description: The user, an empty learner profile and a signed-in session are created together. The email is lowercased and text fields are trimmed.
       requestBody:
         required: true
         content:
@@ -63,7 +82,7 @@ paths:
     post:
       tags: [auth]
       summary: Sign in.
-      description: Starts a new session that is independent of the account's other sessions.
+      description: A new session is started, independent of the account's other sessions.
       requestBody:
         required: true
         content:
@@ -102,7 +121,7 @@ paths:
     post:
       tags: [auth]
       summary: Sign out.
-      description: Ends the presenting session only. Other sessions of the account stay valid.
+      description: Only the presenting session is ended. Other sessions of the account stay valid.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -204,7 +223,7 @@ paths:
     patch:
       tags: [profile]
       summary: Update learner profile.
-      description: Updates any subset of the settings. time_zone is an IANA zone name and minimum_session_minutes cannot exceed preferred_session_minutes.
+      description: The provided settings are updated. time_zone is an IANA zone name, and minimum_session_minutes cannot exceed preferred_session_minutes.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -238,7 +257,7 @@ paths:
     get:
       tags: [learner-languages]
       summary: My languages.
-      description: Lists the signed-in learner's languages, active ones by priority rank first, then the others by code.
+      description: The signed-in learner's languages are listed, active ones by priority rank first, then the others by code.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -258,7 +277,7 @@ paths:
     post:
       tags: [learner-languages]
       summary: Add a language.
-      description: An active language takes priority_rank, moving lower ranks down, or is appended when priority_rank is absent. Activation is limited by MAX_ACTIVE_LANGUAGES, where 0 means unlimited.
+      description: An active language is placed at priority_rank, and lower ranks move down. Without priority_rank, it is appended. Activation is limited by MAX_ACTIVE_LANGUAGES, where 0 means unlimited.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -315,7 +334,7 @@ paths:
     patch:
       tags: [learner-languages]
       summary: Change a language.
-      description: Changes mode, rank, weekly minutes or proficiency labels. Leaving active closes the rank gap, and an explicit null clears a nullable field. Active ranks stay consecutive from 1.
+      description: Mode, rank, weekly minutes, proficiency labels and the selected learning path are changed. Leaving active closes the rank gap, and an explicit null clears a nullable field. Active ranks stay consecutive from 1.
       security:
         - bearerAuth: []
           sessionHash: []
@@ -377,6 +396,419 @@ paths:
                     error:
                       code: LANGUAGE_ALREADY_ADDED
                       message: The language is already in the learner's list.
+  /api/v1/learning-paths:
+    post:
+      tags: [learning-paths]
+      summary: Create a path.
+      description: A path is created for a language the learner participates in, in any mode.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPath'
+            example:
+              language_code: ja-JP
+              title: Genki
+              description: Textbook course
+      responses:
+        '201':
+          description: The path was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Path'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [learning-paths]
+      summary: List paths.
+      description: The learner's paths are listed by language code, then title.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: language_code
+          in: query
+          required: false
+          description: Only paths of this language are listed.
+          schema:
+            type: string
+          example: ja-JP
+      responses:
+        '200':
+          description: The paths are returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Path'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/learning-paths/{id}:
+    get:
+      tags: [learning-paths]
+      summary: Get a path.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: The path is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Path'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [learning-paths]
+      summary: Update a path.
+      description: The provided fields are updated. A path selected by a language cannot be archived.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PathChange'
+            example:
+              title: Genki I
+              archived: false
+      responses:
+        '200':
+          description: The updated path is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Path'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '409':
+          description: The path is selected by a language and cannot be archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: PATH_SELECTED
+                  message: The path is selected by a language and cannot be archived.
+  /api/v1/learning-paths/{id}/nodes:
+    post:
+      tags: [learning-nodes]
+      summary: Add a node.
+      description: A group or an activity is added to the path. Without a position, the node is placed after its last sibling. Only a group can be a parent.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewNode'
+            example:
+              node_type: lesson
+              title: Greetings
+              parent_id: 7a2d0b4f-1c2e-4d6f-9a3b-234567890abc
+              estimated_minutes: 30
+              skill_tags: [vocabulary, listening]
+              source_title: Genki I
+              source_url: https://example.com/genki/lesson-1
+      responses:
+        '201':
+          description: The node was added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [learning-nodes]
+      summary: List nodes.
+      description: The nodes of the path are returned in tree order, with siblings by position and each group followed by its descendants.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: The nodes are returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Node'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/learning-nodes/{id}:
+    get:
+      tags: [learning-nodes]
+      summary: Get a node.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+      responses:
+        '200':
+          description: The node is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [learning-nodes]
+      summary: Update a node.
+      description: The provided fields are updated, and an explicit null clears a nullable field. The type changes only within its kind, and a node cannot be moved under itself or its descendants.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NodeChange'
+            example:
+              title: Greetings and introductions
+              archived: false
+      responses:
+        '200':
+          description: The updated node is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '409':
+          description: The prerequisites would form a dependency that can never be satisfied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: PREREQUISITE_CYCLE
+                  message: The prerequisites would form a dependency that can never be satisfied.
+  /api/v1/learning-nodes/{id}/prerequisites:
+    post:
+      tags: [learning-nodes]
+      summary: Add a prerequisite.
+      description: The prerequisite must be complete before the activities of the node become eligible. An existing prerequisite is left unchanged, and one that can never be satisfied is rejected.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrerequisiteInput'
+            example:
+              prerequisite_id: 6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab
+      responses:
+        '200':
+          description: The node with its prerequisites is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '409':
+          description: The prerequisites would form a dependency that can never be satisfied.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error:
+                  code: PREREQUISITE_CYCLE
+                  message: The prerequisites would form a dependency that can never be satisfied.
+  /api/v1/learning-nodes/{id}/prerequisites/{prerequisite_id}:
+    delete:
+      tags: [learning-nodes]
+      summary: Remove a prerequisite.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+        - $ref: '#/components/parameters/PrerequisiteId'
+      responses:
+        '204':
+          description: The prerequisite is removed.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/learning-nodes/{id}/completion:
+    put:
+      tags: [learning-nodes]
+      summary: Complete an activity.
+      description: The activity is marked complete. Repeating the request keeps the original time. A group cannot be completed.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+      responses:
+        '200':
+          description: The completed activity is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [learning-nodes]
+      summary: Reopen an activity.
+      description: The completion is cleared. Repeating the request changes nothing.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - $ref: '#/components/parameters/NodeId'
+      responses:
+        '200':
+          description: The reopened activity is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Node'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/learner/languages/{code}/eligible-activities:
+    get:
+      tags: [learning-nodes]
+      summary: List eligible activities.
+      description: The activities that can be studied next are listed in tree order, from the language's selected path. The list is empty when no path is selected.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+          example: ja-JP
+      responses:
+        '200':
+          description: The eligible activities are returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Node'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /healthz:
     get:
       tags: [health]
@@ -410,7 +842,42 @@ components:
       in: header
       name: x-session-hash
       description: The session_hash returned by register or login.
+  parameters:
+    PathId:
+      name: id
+      in: path
+      required: true
+      description: Learning path ID.
+      schema:
+        type: string
+        format: uuid
+    NodeId:
+      name: id
+      in: path
+      required: true
+      description: Learning node ID.
+      schema:
+        type: string
+        format: uuid
+    PrerequisiteId:
+      name: prerequisite_id
+      in: path
+      required: true
+      description: ID of the prerequisite node.
+      schema:
+        type: string
+        format: uuid
   responses:
+    NotFound:
+      description: The resource does not exist or belongs to another learner.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: NOT_FOUND
+              message: Resource was not found.
     MalformedJSON:
       description: The body is not valid JSON, has unknown fields or has trailing data.
       content:
@@ -432,7 +899,7 @@ components:
               code: PAYLOAD_TOO_LARGE
               message: Request body exceeds 1 MiB.
     ValidationFailed:
-      description: A field violates its constraints. Learner routes list each invalid field in details.fields.
+      description: One or more fields are invalid. Each is listed in details.fields.
       content:
         application/json:
           schema:
@@ -479,6 +946,228 @@ components:
           type: string
           minLength: 8
           maxLength: 128
+    Path:
+      type: object
+      required: [id, language_code, title, description, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        language_code:
+          type: string
+          example: ja-JP
+        title:
+          type: string
+        description:
+          type: [string, 'null']
+        archived:
+          type: boolean
+    NewPath:
+      type: object
+      additionalProperties: false
+      required: [language_code, title]
+      properties:
+        language_code:
+          type: string
+          description: A language the learner participates in.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 2000
+    PathChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 2000
+        archived:
+          type: boolean
+    NodeType:
+      type: string
+      enum: [course, phase, level, module, unit, lesson, exercise, revision, assessment, practical_task]
+      description: course, phase, level, module and unit are groups. The others are activities.
+    SkillTag:
+      type: string
+      enum: [grammar, vocabulary, listening, speaking, pronunciation, reading, writing, conversation]
+    Node:
+      type: object
+      required: [id, path_id, parent_id, node_type, title, description, position, estimated_minutes, source_title, source_url, notes, skill_tags, optional, repeatable, splittable, archived, completed_at, prerequisite_ids, eligible]
+      properties:
+        id:
+          type: string
+          format: uuid
+        path_id:
+          type: string
+          format: uuid
+        parent_id:
+          type: [string, 'null']
+          format: uuid
+          description: The containing group. Null for a top-level node.
+        node_type:
+          $ref: '#/components/schemas/NodeType'
+        title:
+          type: string
+        description:
+          type: [string, 'null']
+        position:
+          type: integer
+          minimum: 1
+          description: Order among siblings. Gaps are allowed.
+        estimated_minutes:
+          type: [integer, 'null']
+          description: Set for an activity, null for a group.
+        source_title:
+          type: [string, 'null']
+        source_url:
+          type: [string, 'null']
+          format: uri
+        notes:
+          type: [string, 'null']
+        skill_tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillTag'
+        optional:
+          type: boolean
+          description: An optional activity does not block a group that is a prerequisite.
+        repeatable:
+          type: boolean
+          description: A repeatable activity stays eligible after completion.
+        splittable:
+          type: boolean
+        archived:
+          type: boolean
+          description: An archived node and its descendants are not eligible, and count as complete when required.
+        completed_at:
+          type: [string, 'null']
+          format: date-time
+          description: Always null for a group.
+        prerequisite_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: A group prerequisite is complete when its required activities are complete.
+        eligible:
+          type: boolean
+          description: True for an unarchived activity whose prerequisites, and those of its groups, are complete. Always false for a group.
+    NewNode:
+      type: object
+      additionalProperties: false
+      required: [node_type, title]
+      properties:
+        parent_id:
+          type: [string, 'null']
+          format: uuid
+          description: A group of the same path.
+        node_type:
+          $ref: '#/components/schemas/NodeType'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+        position:
+          type: [integer, 'null']
+          minimum: 1
+          description: Defaults to one after the last sibling.
+        estimated_minutes:
+          type: [integer, 'null']
+          minimum: 1
+          description: Required for an activity and rejected for a group.
+        source_title:
+          type: [string, 'null']
+          maxLength: 200
+        source_url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2000
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+        skill_tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillTag'
+          uniqueItems: true
+        optional:
+          type: boolean
+          default: false
+        repeatable:
+          type: [boolean, 'null']
+          description: Defaults to true for revision and assessment, and false otherwise.
+        splittable:
+          type: boolean
+          default: false
+    NodeChange:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        parent_id:
+          type: [string, 'null']
+          format: uuid
+          description: The node is moved under a group of the same path, or to the top level when null.
+        node_type:
+          $ref: '#/components/schemas/NodeType'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: [string, 'null']
+          maxLength: 2000
+        position:
+          type: integer
+          minimum: 1
+        estimated_minutes:
+          type: [integer, 'null']
+          minimum: 1
+        source_title:
+          type: [string, 'null']
+          maxLength: 200
+        source_url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2000
+        notes:
+          type: [string, 'null']
+          maxLength: 2000
+        skill_tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillTag'
+          uniqueItems: true
+        optional:
+          type: boolean
+        repeatable:
+          type: boolean
+        splittable:
+          type: boolean
+        archived:
+          type: boolean
+    PrerequisiteInput:
+      type: object
+      additionalProperties: false
+      required: [prerequisite_id]
+      properties:
+        prerequisite_id:
+          type: string
+          format: uuid
+          description: A different node of the same path.
     Registration:
       type: object
       additionalProperties: false
@@ -593,6 +1282,10 @@ components:
           type: [string, 'null']
         proficiency_level:
           type: [string, 'null']
+        learning_path_id:
+          type: [string, 'null']
+          format: uuid
+          description: The learning path used for planning. Null when none is selected.
     NewParticipation:
       type: object
       additionalProperties: false
@@ -641,6 +1334,10 @@ components:
           type: [string, 'null']
         proficiency_level:
           type: [string, 'null']
+        learning_path_id:
+          type: [string, 'null']
+          format: uuid
+          description: A path of this learner for this language that is not archived. Null clears the selection.
     SignIn:
       type: object
       required: [access_token, session_hash, expires_at, user]

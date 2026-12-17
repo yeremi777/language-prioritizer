@@ -21,8 +21,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	secret, _ := lookup("JWT_SECRET")
-	if len(secret) < 32 {
-		return Config{}, fmt.Errorf("JWT_SECRET must be at least 32 bytes")
+	if secret == "" {
+		return Config{}, fmt.Errorf("JWT_SECRET is not set")
 	}
 	c.JWTSecret = []byte(secret)
 	c.Port = 8080

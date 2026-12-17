@@ -37,6 +37,18 @@ CREATE TABLE languages (
     variant TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE learning_paths (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    learner_id UUID NOT NULL REFERENCES learners(id),
+    language_code TEXT NOT NULL REFERENCES languages(code),
+    title TEXT NOT NULL CHECK (btrim(title) <> ''),
+    description TEXT,
+    archived BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (id, learner_id, language_code)
+);
+
 CREATE TABLE learner_languages (
     learner_id UUID NOT NULL REFERENCES learners(id),
     language_code TEXT NOT NULL REFERENCES languages(code),
@@ -48,9 +60,11 @@ CREATE TABLE learner_languages (
     proficiency_framework TEXT,
     proficiency_version TEXT,
     proficiency_level TEXT,
+    learning_path_id UUID,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (learner_id, language_code),
+    FOREIGN KEY (learning_path_id, learner_id, language_code) REFERENCES learning_paths(id, learner_id, language_code),
     CONSTRAINT learner_languages_unique_active_rank UNIQUE (learner_id, priority_rank) DEFERRABLE INITIALLY IMMEDIATE,
     CHECK ((mode = 'active') = (priority_rank IS NOT NULL)),
     CHECK (max_weekly_minutes IS NULL OR min_weekly_minutes <= max_weekly_minutes),
@@ -58,8 +72,47 @@ CREATE TABLE learner_languages (
     CHECK (target_weekly_minutes IS NULL OR max_weekly_minutes IS NULL OR target_weekly_minutes <= max_weekly_minutes)
 );
 
+CREATE TABLE learning_nodes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    path_id UUID NOT NULL REFERENCES learning_paths(id),
+    parent_id UUID,
+    node_type TEXT NOT NULL CHECK (node_type IN ('course', 'phase', 'level', 'module', 'unit', 'lesson', 'exercise', 'revision', 'assessment', 'practical_task')),
+    title TEXT NOT NULL CHECK (btrim(title) <> ''),
+    description TEXT,
+    position INTEGER NOT NULL CHECK (position > 0),
+    estimated_minutes INTEGER CHECK (estimated_minutes > 0),
+    source_title TEXT,
+    source_url TEXT,
+    notes TEXT,
+    skill_tags TEXT[] NOT NULL DEFAULT '{}',
+    optional BOOLEAN NOT NULL DEFAULT false,
+    repeatable BOOLEAN NOT NULL DEFAULT false,
+    splittable BOOLEAN NOT NULL DEFAULT false,
+    archived BOOLEAN NOT NULL DEFAULT false,
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (id, path_id),
+    FOREIGN KEY (parent_id, path_id) REFERENCES learning_nodes(id, path_id),
+    CHECK ((node_type IN ('course', 'phase', 'level', 'module', 'unit')) = (estimated_minutes IS NULL)),
+    CHECK (completed_at IS NULL OR node_type NOT IN ('course', 'phase', 'level', 'module', 'unit'))
+);
+
+CREATE TABLE learning_node_prerequisites (
+    path_id UUID NOT NULL,
+    node_id UUID NOT NULL,
+    prerequisite_id UUID NOT NULL,
+    PRIMARY KEY (node_id, prerequisite_id),
+    FOREIGN KEY (node_id, path_id) REFERENCES learning_nodes(id, path_id),
+    FOREIGN KEY (prerequisite_id, path_id) REFERENCES learning_nodes(id, path_id),
+    CHECK (node_id <> prerequisite_id)
+);
+
 -- +goose Down
+DROP TABLE learning_node_prerequisites;
+DROP TABLE learning_nodes;
 DROP TABLE learner_languages;
+DROP TABLE learning_paths;
 DROP TABLE languages;
 DROP TABLE learners;
 DROP TABLE user_sessions;

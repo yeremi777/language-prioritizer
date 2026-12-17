@@ -19,15 +19,13 @@ type store interface {
 	UpdateParticipation(ctx context.Context, learnerID, code string, change ParticipationChange, maxActive int) (Participation, error)
 }
 
-type Require func(func(http.ResponseWriter, *http.Request, auth.Account)) http.HandlerFunc
-
 type Handler struct {
 	learners  store
-	require   Require
+	require   auth.Guard
 	maxActive int
 }
 
-func NewHandler(learners store, require Require, maxActive int) Handler {
+func NewHandler(learners store, require auth.Guard, maxActive int) Handler {
 	return Handler{learners: learners, require: require, maxActive: maxActive}
 }
 
@@ -77,7 +75,7 @@ func (h Handler) updateParticipation(w http.ResponseWriter, r *http.Request, acc
 }
 
 func respond(w http.ResponseWriter, status int, body any, err error) {
-	var invalid ValidationError
+	var invalid httpx.ValidationError
 	var limit LimitError
 	switch {
 	case err == nil:
@@ -85,7 +83,7 @@ func respond(w http.ResponseWriter, status int, body any, err error) {
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(body)
 	case errors.As(err, &invalid):
-		httpx.WriteErrorDetails(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "Request has invalid fields.", map[string][]FieldError{"fields": invalid.Fields})
+		httpx.WriteValidation(w, invalid)
 	case errors.As(err, &limit):
 		httpx.WriteErrorDetails(w, http.StatusConflict, "ACTIVE_LANGUAGE_LIMIT_REACHED", "The maximum number of active learning languages has been reached.", limit)
 	case errors.Is(err, ErrAlreadyAdded):
