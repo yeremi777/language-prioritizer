@@ -48,15 +48,15 @@ func TestLoad(t *testing.T) {
 }
 
 func TestJWTSecret(t *testing.T) {
-	secret := strings.Repeat("s", 32)
 	for _, tc := range []struct {
 		name, value string
 		set, valid  bool
 	}{
-		{name: "valid", value: secret, set: true, valid: true},
+		{name: "plain string", value: "plain secret", set: true, valid: true},
+		{name: "one character", value: "s", set: true, valid: true},
+		{name: "long", value: strings.Repeat("s", 64), set: true, valid: true},
 		{name: "absent"},
 		{name: "empty", set: true},
-		{name: "short", value: secret[:31], set: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			env := func(k string) (string, bool) {
@@ -68,7 +68,7 @@ func TestJWTSecret(t *testing.T) {
 			}
 			got, err := Load(env)
 			if tc.valid {
-				if err != nil || string(got.JWTSecret) != secret {
+				if err != nil || string(got.JWTSecret) != tc.value {
 					t.Fatalf("got = %q, error = %v", got.JWTSecret, err)
 				}
 				return
