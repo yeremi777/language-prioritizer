@@ -14,7 +14,15 @@ Language Prioritizer distributes a learner's available study time across languag
 
 **Participation** is a learner's active, paused, exposure-only or native relationship with a language.
 
+**Learning path** is an ordered set of learning nodes a learner follows for one language.
+
+**Learning node** is an entry in a learning path: either a group that organizes other nodes, or an activity.
+
 **Activity** is a study task with an estimated duration, completion state and any prerequisites.
+
+**Prerequisite** is a learning node that must be complete before a dependent node's activities are eligible. A group is complete when all its required, non-archived activities are complete. An archived prerequisite counts as complete.
+
+**Eligible activity** is an activity whose prerequisites are complete, that is not archived, and that is not completed unless it is repeatable.
 
 **Allocation** is the number of study minutes assigned to a language within a planning week.
 
@@ -31,6 +39,8 @@ Language Prioritizer distributes a learner's available study time across languag
 - A **User** owns one **Learner** and can have several **Sessions**.
 
 - A **Learner** has one **Participation** per associated **Language**.
+- A **Learner** can have several **Learning paths** per **Language**. A **Participation** selects at most one of them for planning.
+- A **Learning path** contains **Learning nodes**. A group can contain groups and activities. An activity contains nothing.
 - A **Plan** has one **Allocation** per active language and zero or more **Planned sessions**.
 - An **Activity** may span several **Planned sessions** when splitting is permitted.
 - An **Actual study session** may reference a **Planned session**, and may also record unplanned study.

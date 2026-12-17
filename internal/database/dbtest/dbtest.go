@@ -21,7 +21,7 @@ import (
 
 func Create(t *testing.T) (*pgxpool.Pool, string) {
 	t.Helper()
-	loaded, err := config.Load(os.LookupEnv)
+	db, err := config.LoadDatabase(os.LookupEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,10 +30,10 @@ func Create(t *testing.T) (*pgxpool.Pool, string) {
 		t.Fatal(err)
 	}
 	name := "test_language_prioritizer_" + hex.EncodeToString(suffix[:])
-	loaded.Database.Name = "postgres"
+	db.Name = "postgres"
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	admin, err := pgx.Connect(ctx, loaded.Database.DSN())
+	admin, err := pgx.Connect(ctx, db.DSN())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,8 +50,8 @@ func Create(t *testing.T) (*pgxpool.Pool, string) {
 		}
 		admin.Close(cleanupCtx)
 	})
-	loaded.Database.Name = name
-	dsn := loaded.Database.DSN()
+	db.Name = name
+	dsn := db.DSN()
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)

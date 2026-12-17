@@ -11,7 +11,7 @@ import (
 func set[T any](v T) httpx.Optional[T] { return httpx.Optional[T]{Set: true, Value: &v} }
 func null[T any]() httpx.Optional[T]   { return httpx.Optional[T]{Set: true} }
 func fields(err error) []string {
-	var v ValidationError
+	var v httpx.ValidationError
 	if !errors.As(err, &v) {
 		return nil
 	}
@@ -21,6 +21,8 @@ func fields(err error) []string {
 	}
 	return names
 }
+
+const pathID = "6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab"
 
 var defaultProfile = Profile{TimeZone: "UTC", WeeklyBudgetMinutes: 270, AllocationUnitMinutes: 15, PreferredSessionMinutes: 45, MinimumSessionMinutes: 10}
 
@@ -105,6 +107,9 @@ func TestParticipationChange(t *testing.T) {
 		{"clear nullable", active, ParticipationChange{MaxWeeklyMinutes: null[int](), ProficiencyLevel: null[string]()}, 3, Participation{Mode: Active, PriorityRank: new(2), TargetWeeklyMinutes: new(90)}, nil},
 		{"activate appends", paused, ParticipationChange{Mode: set(Active)}, 3, Participation{Mode: Active, PriorityRank: new(4), TargetWeeklyMinutes: new(45)}, nil},
 		{"activate at rank", paused, ParticipationChange{Mode: set(Active), PriorityRank: set(1)}, 3, Participation{Mode: Active, PriorityRank: new(1), TargetWeeklyMinutes: new(45)}, nil},
+		{"select path", active, ParticipationChange{LearningPathID: set(pathID)}, 3, Participation{Mode: Active, PriorityRank: new(2), TargetWeeklyMinutes: new(90), MaxWeeklyMinutes: new(120), ProficiencyLevel: new("N3"), LearningPathID: new(pathID)}, nil},
+		{"clear path", Participation{Mode: Active, PriorityRank: new(1), LearningPathID: new(pathID)}, ParticipationChange{LearningPathID: null[string]()}, 0, Participation{Mode: Active, PriorityRank: new(1)}, nil},
+		{"malformed path", active, ParticipationChange{LearningPathID: set("path-1")}, 3, Participation{}, []string{"learning_path_id"}},
 		{"empty", active, ParticipationChange{}, 3, Participation{}, []string{"body"}},
 		{"rank beyond end", active, ParticipationChange{PriorityRank: set(5)}, 3, Participation{}, []string{"priority_rank"}},
 		{"null rank on active", active, ParticipationChange{PriorityRank: null[int]()}, 3, Participation{}, []string{"priority_rank"}},

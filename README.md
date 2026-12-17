@@ -4,7 +4,7 @@ A Go backend for language study planning. The backend provides configuration, an
 
 ## Local setup
 
-Go 1.26.5, PostgreSQL and Goose v3.21.1 are required. Copy `.env.example` to `.env`. Set the database connection values for an existing local PostgreSQL server. Set `JWT_SECRET` to a random value of at least 32 bytes, for example `openssl rand -hex 32`. Create the `language_prioritizer` database. Integration tests create and remove their own temporary database. The database role needs `CREATEDB` permission for those tests. The Makefile loads `.env`; direct binary runs use exported environment variables.
+Go 1.26.5, PostgreSQL and Goose v3.21.1 are required. Copy `.env.example` to `.env`. Set the database connection values for an existing local PostgreSQL server. Set `JWT_SECRET` to any non-empty string. Create the `language_prioritizer` database. Integration tests create and remove their own temporary database. The database role needs `CREATEDB` permission for those tests. The Makefile loads `.env`; direct binary runs use exported environment variables.
 
 ```sh
 cp .env.example .env
@@ -21,7 +21,7 @@ Open `http://127.0.0.1:8080/docs` for Swagger UI. The contract at `/docs/openapi
 
 `POST /api/v1/auth/register` and `POST /api/v1/auth/login` return an `access_token` and a `session_hash`. Protected routes such as `GET /api/v1/me` and `POST /api/v1/auth/logout` require `Authorization: Bearer <access_token>` and `x-session-hash: <session_hash>`. In Swagger UI, enter both through Authorize.
 
-`make seed` inserts the language catalogue and never overwrites edited rows. `GET /api/v1/languages` lists it in code order. A signed-in learner reads and edits settings through `/api/v1/profile` and manages languages through `/api/v1/learner/languages`.
+`make seed` inserts the language catalogue and never overwrites edited rows. `GET /api/v1/languages` lists it in code order. A signed-in learner reads and edits settings through `/api/v1/profile` and manages languages through `/api/v1/learner/languages`. Learning paths and their nodes are authored under `/api/v1/learning-paths` and `/api/v1/learning-nodes`, and `GET /api/v1/learner/languages/{code}/eligible-activities` lists the activities that can be studied next from the selected path.
 
 ```sh
 make test

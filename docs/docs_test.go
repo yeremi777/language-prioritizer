@@ -17,7 +17,7 @@ func TestEmbeddedContract(t *testing.T) {
 	if !bytes.Equal(data, Spec()) {
 		t.Fatal("embedded contract differs from source")
 	}
-	for _, part := range [][]byte{[]byte("openapi: 3.1.0"), []byte("/healthz:"), []byte("/api/v1/languages:"), []byte("/api/v1/auth/register:"), []byte("/api/v1/auth/login:"), []byte("/api/v1/auth/logout:"), []byte("/api/v1/me:"), []byte("x-session-hash")} {
+	for _, part := range [][]byte{[]byte("openapi: 3.1.0"), []byte("/healthz:"), []byte("Hello World"), []byte("/api/v1/languages:"), []byte("/api/v1/auth/register:"), []byte("/api/v1/auth/login:"), []byte("/api/v1/auth/logout:"), []byte("/api/v1/me:"), []byte("x-session-hash")} {
 		if !bytes.Contains(data, part) {
 			t.Fatalf("contract missing %s", part)
 		}

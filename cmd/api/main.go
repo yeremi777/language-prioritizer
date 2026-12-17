@@ -21,6 +21,7 @@ import (
 	"github.com/yeremi777/language-prioritizer/internal/httpx"
 	"github.com/yeremi777/language-prioritizer/internal/language"
 	"github.com/yeremi777/language-prioritizer/internal/learner"
+	"github.com/yeremi777/language-prioritizer/internal/learningpath"
 )
 
 func main() {
@@ -34,6 +35,7 @@ func register(mux httpx.Mux, pool *pgxpool.Pool, cfg config.Config) {
 	accounts := auth.NewHandler(auth.NewRepository(pool), cfg.JWTSecret)
 	accounts.Register(mux)
 	learner.NewHandler(learner.NewRepository(pool), accounts.Require, cfg.MaxActiveLanguages).Register(mux)
+	learningpath.NewHandler(learningpath.NewRepository(pool), accounts.Require).Register(mux)
 }
 
 func run() error {

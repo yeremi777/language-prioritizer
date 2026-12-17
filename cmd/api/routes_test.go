@@ -45,7 +45,7 @@ func TestEveryRouteIsDocumentedAndEveryDocumentedRouteExists(t *testing.T) {
 		t.Fatal("register registered nothing")
 	}
 	documented := documentedRoutes(t)
-	servedByHTTPX := []string{"GET /healthz"}
+	servedByHTTPX := []string{"GET /", "GET /healthz"}
 	for _, p := range rec.patterns {
 		if !slices.Contains(documented, p) {
 			t.Errorf("%s is registered but not in docs/openapi.yaml", p)

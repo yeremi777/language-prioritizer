@@ -6,6 +6,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,7 +41,10 @@ func Handler(db Pinger, spec []byte, register func(Mux)) http.Handler {
 			_, _ = w.Write([]byte(docsPage))
 		})
 	}
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/docs", http.StatusFound) })
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("Hello World"))
+	})
 	if register != nil {
 		register(mux)
 	}
@@ -151,3 +156,26 @@ func (o *Optional[T]) UnmarshalJSON(data []byte) error {
 	o.Value = &value
 	return nil
 }
+
+type FieldError struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func NewFieldError(field, message string) FieldError {
+	return FieldError{Field: field, Message: message}
+}
+
+type ValidationError struct{ Fields []FieldError }
+
+func Invalid(fields ...FieldError) ValidationError { return ValidationError{Fields: fields} }
+
+func (v ValidationError) Error() string { return strconv.Itoa(len(v.Fields)) + " invalid fields" }
+
+func WriteValidation(w http.ResponseWriter, v ValidationError) {
+	WriteErrorDetails(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "Request has invalid fields.", map[string][]FieldError{"fields": v.Fields})
+}
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func IsUUID(value string) bool { return uuidPattern.MatchString(value) }
