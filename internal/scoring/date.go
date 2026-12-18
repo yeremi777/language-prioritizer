@@ -17,3 +17,14 @@ func (d Date) DaysUntil(other Date) int { return int(other.day.Sub(d.day).Hours(
 func (d Date) IsZero() bool { return d.day.IsZero() }
 
 func (d Date) String() string { return d.day.Format(time.DateOnly) }
+
+func (d Date) Weekday() time.Weekday { return d.day.Weekday() }
+
+// In is local midnight of d in loc, or the first later instant when a clock change skips it.
+func (d Date) In(loc *time.Location) time.Time {
+	t := time.Date(d.day.Year(), d.day.Month(), d.day.Day(), 0, 0, 0, 0, loc)
+	for time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Before(d.day) {
+		t = t.Add(time.Minute)
+	}
+	return t
+}
