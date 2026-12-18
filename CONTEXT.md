@@ -30,6 +30,8 @@ Language Prioritizer distributes a learner's available study time across languag
 
 **Priority score** is the weighted value the planner uses to distribute flexible minutes among active languages.
 
+**Signal** is one of five measured inputs to the priority score: strategic priority, target deficit, milestone urgency, skill gap and neglect.
+
 **Daily target** is the number of actual study minutes required to meet one language’s goal on one learner-local date.
 
 **Planned session** is a scheduled intention to work on an activity.
