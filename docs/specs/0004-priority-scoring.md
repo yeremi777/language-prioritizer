@@ -2,7 +2,7 @@
 
 ## Goal
 
-Give the weekly allocator an explainable score for each active language while preserving the learner’s chosen order and freedom to study. The same learner snapshot, planning date and versioned policy produce the same result. See [PRD §§9–13](../product-spec.md), [learner inputs](0002-learner-inputs.md) and [learning paths](0003-learning-paths.md).
+Give the weekly allocator an explainable score for each active language while preserving the learner’s chosen order and freedom to study. The same learner snapshot, planning date and versioned policy produce the same result. See PRD §§9–13, [learner inputs](0002-learner-inputs.md) and [learning paths](0003-learning-paths.md).
 
 ## Non-goals
 
