@@ -23,13 +23,13 @@ func TestRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	account, err := repo.Account(ctx, userID, first)
-	if err != nil || account.UserID != userID || account.Email != "owner@example.com" || account.FirstName != "Owner" || account.LastName != nil || account.LearnerID == "" {
-		t.Fatalf("account = %+v, error = %v", account, err)
+	user, err := repo.User(ctx, userID, first)
+	if err != nil || user.ID != userID || user.Email != "owner@example.com" || user.FirstName != "Owner" || user.LastName != nil || user.LearnerID == "" {
+		t.Fatalf("user = %+v, error = %v", user, err)
 	}
 	var timeZone string
 	var languages int
-	if err := pool.QueryRow(ctx, "SELECT time_zone, (SELECT COUNT(*) FROM learner_languages WHERE learner_id = $1) FROM learners WHERE id = $1", account.LearnerID).Scan(&timeZone, &languages); err != nil || timeZone != "UTC" || languages != 0 {
+	if err := pool.QueryRow(ctx, "SELECT time_zone, (SELECT COUNT(*) FROM learner_languages WHERE learner_id = $1) FROM learners WHERE id = $1", user.LearnerID).Scan(&timeZone, &languages); err != nil || timeZone != "UTC" || languages != 0 {
 		t.Fatalf("learner time zone = %q, languages = %d, error = %v", timeZone, languages, err)
 	}
 
@@ -45,21 +45,21 @@ func TestRepository(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT updated_at FROM users WHERE id = $1", userID).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.UpdateAccount(ctx, userID, AccountChange{FirstName: new("Jack"), LastName: httpx.Optional[string]{Set: true, Value: new("Smith")}}); err != nil {
+	if err := repo.UpdateUser(ctx, userID, UserChange{FirstName: new("Jack"), LastName: httpx.Optional[string]{Set: true, Value: new("Smith")}}); err != nil {
 		t.Fatal(err)
 	}
-	if account, err = repo.Account(ctx, userID, first); err != nil || account.FirstName != "Jack" || account.LastName == nil || *account.LastName != "Smith" {
-		t.Fatalf("renamed account = %+v, error = %v", account, err)
+	if user, err = repo.User(ctx, userID, first); err != nil || user.FirstName != "Jack" || user.LastName == nil || *user.LastName != "Smith" {
+		t.Fatalf("renamed user = %+v, error = %v", user, err)
 	}
-	if err := repo.UpdateAccount(ctx, userID, AccountChange{LastName: httpx.Optional[string]{Set: true}}); err != nil {
+	if err := repo.UpdateUser(ctx, userID, UserChange{LastName: httpx.Optional[string]{Set: true}}); err != nil {
 		t.Fatal(err)
 	}
 	var after time.Time
 	if err := pool.QueryRow(ctx, "SELECT updated_at FROM users WHERE id = $1", userID).Scan(&after); err != nil || !after.After(before) {
 		t.Fatalf("updated_at before=%v after=%v error=%v", before, after, err)
 	}
-	if account, err = repo.Account(ctx, userID, first); err != nil || account.FirstName != "Jack" || account.LastName != nil {
-		t.Fatalf("cleared last name account = %+v, error = %v", account, err)
+	if user, err = repo.User(ctx, userID, first); err != nil || user.FirstName != "Jack" || user.LastName != nil {
+		t.Fatalf("cleared last name user = %+v, error = %v", user, err)
 	}
 
 	credentialUser, hash, err := repo.Credentials(ctx, "owner@example.com")
@@ -76,10 +76,10 @@ func TestRepository(t *testing.T) {
 	if err := repo.RevokeSession(ctx, userID, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.Account(ctx, userID, first); !errors.Is(err, ErrNotFound) {
+	if _, err := repo.User(ctx, userID, first); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("revoked session error = %v", err)
 	}
-	if _, err := repo.Account(ctx, userID, second); err != nil {
+	if _, err := repo.User(ctx, userID, second); err != nil {
 		t.Fatalf("other session after logout: %v", err)
 	}
 
@@ -87,14 +87,14 @@ func TestRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.Account(ctx, otherID, second); !errors.Is(err, ErrNotFound) {
+	if _, err := repo.User(ctx, otherID, second); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("session of another user error = %v", err)
 	}
 	expired := []byte("expired-digest")
 	if err := repo.CreateSession(ctx, userID, expired, time.Now().Add(-time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.Account(ctx, userID, expired); !errors.Is(err, ErrNotFound) {
+	if _, err := repo.User(ctx, userID, expired); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired session error = %v", err)
 	}
 }

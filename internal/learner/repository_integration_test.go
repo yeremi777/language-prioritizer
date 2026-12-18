@@ -270,3 +270,30 @@ func TestSelectLearningPath(t *testing.T) {
 		t.Fatalf("clear = %+v, error = %v", got, err)
 	}
 }
+
+func TestUnchangedRankLeavesOtherParticipationsUntouched(t *testing.T) {
+	pool := dbtest.Migrated(t)
+	seedLanguages(t, pool)
+	repo := NewRepository(pool)
+	ctx := context.Background()
+	learnerID := newLearner(t, pool, "owner@example.com")
+	for _, code := range []string{"ja-JP", "nl-NL"} {
+		if _, err := repo.AddParticipation(ctx, learnerID, NewParticipation{LanguageCode: code, Mode: Active}, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	updatedAt := func() time.Time {
+		var at time.Time
+		if err := pool.QueryRow(ctx, "SELECT updated_at FROM learner_languages WHERE learner_id = $1 AND language_code = 'nl-NL'", learnerID).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	before := updatedAt()
+	if _, err := repo.UpdateParticipation(ctx, learnerID, "ja-JP", ParticipationChange{TargetWeeklyMinutes: set(90)}, 5); err != nil {
+		t.Fatal(err)
+	}
+	if after := updatedAt(); !after.Equal(before) {
+		t.Fatalf("updated_at of an untouched participation changed from %v to %v", before, after)
+	}
+}

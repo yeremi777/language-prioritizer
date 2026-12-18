@@ -41,7 +41,7 @@ func (f *fakeStore) Register(ctx context.Context, u NewUser, digest []byte, expi
 	return id, f.CreateSession(ctx, id, digest, expires)
 }
 
-func (f *fakeStore) UpdateAccount(_ context.Context, userID string, change AccountChange) error {
+func (f *fakeStore) UpdateUser(_ context.Context, userID string, change UserChange) error {
 	for email, u := range f.users {
 		if u.id == userID {
 			if change.FirstName != nil {
@@ -69,17 +69,17 @@ func (f *fakeStore) CreateSession(_ context.Context, userID string, digest []byt
 	return nil
 }
 
-func (f *fakeStore) Account(_ context.Context, userID string, digest []byte) (Account, error) {
+func (f *fakeStore) User(_ context.Context, userID string, digest []byte) (User, error) {
 	s, ok := f.sessions[hex.EncodeToString(digest)]
 	if !ok || s.revoked || s.userID != userID || !time.Now().Before(s.expires) {
-		return Account{}, ErrNotFound
+		return User{}, ErrNotFound
 	}
 	for email, u := range f.users {
 		if u.id == userID {
-			return Account{UserID: userID, Email: email, FirstName: u.firstName, LastName: u.lastName, LearnerID: "learner-" + email}, nil
+			return User{ID: userID, Email: email, FirstName: u.firstName, LastName: u.lastName, LearnerID: "learner-" + email}, nil
 		}
 	}
-	return Account{}, ErrNotFound
+	return User{}, ErrNotFound
 }
 
 func (f *fakeStore) RevokeSession(_ context.Context, userID string, digest []byte) error {
@@ -281,7 +281,7 @@ func TestRegisterWithoutLastName(t *testing.T) {
 	}
 }
 
-func TestUpdateAccount(t *testing.T) {
+func TestUpdateUser(t *testing.T) {
 	h := newServer(newFakeStore())
 	owner := decodeSignIn(t, serve(t, h, "POST", "/api/v1/auth/register", `{"email":"owner@example.com","password":"correct horse","first_name":"Owner"}`, nil))
 	for _, tc := range []struct {

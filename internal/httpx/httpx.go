@@ -1,12 +1,15 @@
 package httpx
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -49,6 +52,14 @@ func Handler(db Pinger, spec []byte, register func(Mux)) http.Handler {
 		register(mux)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.ContainsRune(r.URL.Path, 0) {
+			WriteError(w, http.StatusNotFound, "NOT_FOUND", "Route was not found.")
+			return
+		}
+		if queryHasNUL(r.URL.Query()) {
+			WriteValidation(w, Invalid(NewFieldError("query", nulMessage)))
+			return
+		}
 		_, pattern := mux.Handler(r)
 		if pattern == "" {
 			var allowed []string
@@ -68,10 +79,25 @@ func Handler(db Pinger, spec []byte, register func(Mux)) http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 }
+
+type errorBody[D any] struct {
+	Error errorPayload[D] `json:"error"`
+}
+
+type errorPayload[D any] struct {
+	Code    string `json:"code"`
+	Details *D     `json:"details,omitempty"`
+	Message string `json:"message"`
+}
+
 func WriteError(w http.ResponseWriter, status int, code, message string) {
+	writeError[struct{}](w, status, code, message, nil)
+}
+
+func writeError[D any](w http.ResponseWriter, status int, code, message string, details *D) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": message}})
+	_ = json.NewEncoder(w).Encode(errorBody[D]{Error: errorPayload[D]{Code: code, Details: details, Message: message}})
 }
 
 const docsPage = `<!DOCTYPE html>
@@ -114,11 +140,14 @@ const ui = SwaggerUIBundle({
 
 func DecodeJSON[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 	var value T
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&value)
-	if err == nil && decoder.Decode(&struct{}{}) != io.EOF {
-		err = errors.New("trailing data")
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+	if err == nil {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		err = decoder.Decode(&value)
+		if err == nil && decoder.Decode(&struct{}{}) != io.EOF {
+			err = errors.New("trailing data")
+		}
 	}
 	if err != nil {
 		var tooLarge *http.MaxBytesError
@@ -129,13 +158,45 @@ func DecodeJSON[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 		}
 		return value, false
 	}
+	if hasEscapedNUL(raw) {
+		WriteValidation(w, Invalid(NewFieldError("body", nulMessage)))
+		return value, false
+	}
 	return value, true
 }
 
-func WriteErrorDetails(w http.ResponseWriter, status int, code, message string, details any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": message, "details": details}})
+const nulMessage = "Text must not contain NUL characters."
+
+func hasEscapedNUL(raw []byte) bool {
+	escape := []byte(`\u0000`)
+	for offset := 0; ; {
+		i := bytes.Index(raw[offset:], escape)
+		if i < 0 {
+			return false
+		}
+		i += offset
+		backslashes := 0
+		for j := i - 1; j >= 0 && raw[j] == '\\'; j-- {
+			backslashes++
+		}
+		if backslashes%2 == 0 {
+			return true
+		}
+		offset = i + 1
+	}
+}
+
+func queryHasNUL(query url.Values) bool {
+	for key, values := range query {
+		if strings.ContainsRune(key, 0) || slices.ContainsFunc(values, func(v string) bool { return strings.ContainsRune(v, 0) }) {
+			return true
+		}
+	}
+	return false
+}
+
+func WriteErrorDetails[D any](w http.ResponseWriter, status int, code, message string, details D) {
+	writeError(w, status, code, message, &details)
 }
 
 type Optional[T any] struct {
@@ -176,6 +237,6 @@ func WriteValidation(w http.ResponseWriter, v ValidationError) {
 	WriteErrorDetails(w, http.StatusUnprocessableEntity, "VALIDATION_FAILED", "Request has invalid fields.", map[string][]FieldError{"fields": v.Fields})
 }
 
-var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 func IsUUID(value string) bool { return uuidPattern.MatchString(value) }

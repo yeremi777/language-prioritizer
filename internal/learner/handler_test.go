@@ -57,13 +57,13 @@ func (f *fakeStore) UpdateParticipation(_ context.Context, learnerID, code strin
 	return p, f.record(call{learnerID: learnerID, code: code, maxActive: maxActive})
 }
 
-func requireStub(next func(http.ResponseWriter, *http.Request, auth.Account)) http.HandlerFunc {
+func requireStub(next func(http.ResponseWriter, *http.Request, auth.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-test-learner") == "" {
 			httpx.WriteError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Valid bearer token and x-session-hash are required.")
 			return
 		}
-		next(w, r, auth.Account{LearnerID: r.Header.Get("x-test-learner")})
+		next(w, r, auth.User{LearnerID: r.Header.Get("x-test-learner")})
 	}
 }
 
@@ -77,7 +77,7 @@ func TestLearnerRoutes(t *testing.T) {
 	}{
 		{"profile", "GET", "/api/v1/profile", "", nil, 200, `{"time_zone":"UTC","weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
 		{"update profile", "PATCH", "/api/v1/profile", `{"time_zone":"Asia/Jakarta"}`, nil, 200, `{"time_zone":"Asia/Jakarta","weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
-		{"invalid profile", "PATCH", "/api/v1/profile", `{"time_zone":"Mars/Olympus","allocation_unit_minutes":0}`, nil, 422, `{"error":{"code":"VALIDATION_FAILED","details":{"fields":[{"field":"time_zone","message":"Must be an IANA time zone name."},{"field":"allocation_unit_minutes","message":"Must be an integer of at least 1."}]},"message":"Request has invalid fields."}}`, nil},
+		{"invalid profile", "PATCH", "/api/v1/profile", `{"time_zone":"Mars/Olympus","allocation_unit_minutes":0}`, nil, 422, `{"error":{"code":"VALIDATION_FAILED","details":{"fields":[{"field":"time_zone","message":"Must be an IANA time zone name."},{"field":"allocation_unit_minutes","message":"Must be an integer from 1 to 1440."}]},"message":"Request has invalid fields."}}`, nil},
 		{"malformed profile", "PATCH", "/api/v1/profile", `{"budget":1}`, nil, 400, `"MALFORMED_JSON"`, nil},
 		{"list", "GET", "/api/v1/learner/languages", "", nil, 200, `[]`, &call{learnerID: "l1"}},
 		{"add", "POST", "/api/v1/learner/languages", `{"language_code":"ja-JP","mode":"active","target_weekly_minutes":90}`, nil, 201, `{"language":{"code":"ja-JP","name":"Japanese","variant":""},"mode":"active","priority_rank":1,"min_weekly_minutes":0,"target_weekly_minutes":90,"max_weekly_minutes":null,"proficiency_framework":null,"proficiency_version":null,"proficiency_level":null,"learning_path_id":null}`, &call{learnerID: "l1", code: "ja-JP", maxActive: 5}},

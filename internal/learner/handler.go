@@ -37,51 +37,57 @@ func (h Handler) Register(mux httpx.Mux) {
 	mux.HandleFunc("PATCH /api/v1/learner/languages/{code}", h.require(h.updateParticipation))
 }
 
-func (h Handler) profile(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	p, err := h.learners.Profile(r.Context(), account.LearnerID)
+func (h Handler) profile(w http.ResponseWriter, r *http.Request, user auth.User) {
+	p, err := h.learners.Profile(r.Context(), user.LearnerID)
 	respond(w, http.StatusOK, p, err)
 }
 
-func (h Handler) updateProfile(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) updateProfile(w http.ResponseWriter, r *http.Request, user auth.User) {
 	change, ok := httpx.DecodeJSON[ProfileChange](w, r)
 	if !ok {
 		return
 	}
-	p, err := h.learners.UpdateProfile(r.Context(), account.LearnerID, change)
+	p, err := h.learners.UpdateProfile(r.Context(), user.LearnerID, change)
 	respond(w, http.StatusOK, p, err)
 }
 
-func (h Handler) participations(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	items, err := h.learners.Participations(r.Context(), account.LearnerID)
+func (h Handler) participations(w http.ResponseWriter, r *http.Request, user auth.User) {
+	items, err := h.learners.Participations(r.Context(), user.LearnerID)
 	respond(w, http.StatusOK, items, err)
 }
 
-func (h Handler) addParticipation(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) addParticipation(w http.ResponseWriter, r *http.Request, user auth.User) {
 	input, ok := httpx.DecodeJSON[NewParticipation](w, r)
 	if !ok {
 		return
 	}
-	p, err := h.learners.AddParticipation(r.Context(), account.LearnerID, input, h.maxActive)
+	p, err := h.learners.AddParticipation(r.Context(), user.LearnerID, input, h.maxActive)
 	respond(w, http.StatusCreated, p, err)
 }
 
-func (h Handler) updateParticipation(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) updateParticipation(w http.ResponseWriter, r *http.Request, user auth.User) {
 	change, ok := httpx.DecodeJSON[ParticipationChange](w, r)
 	if !ok {
 		return
 	}
-	p, err := h.learners.UpdateParticipation(r.Context(), account.LearnerID, r.PathValue("code"), change, h.maxActive)
+	p, err := h.learners.UpdateParticipation(r.Context(), user.LearnerID, r.PathValue("code"), change, h.maxActive)
 	respond(w, http.StatusOK, p, err)
 }
 
-func respond(w http.ResponseWriter, status int, body any, err error) {
+func respond[T any](w http.ResponseWriter, status int, body T, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, err error) {
 	var invalid httpx.ValidationError
 	var limit LimitError
 	switch {
-	case err == nil:
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
 	case errors.As(err, &invalid):
 		httpx.WriteValidation(w, invalid)
 	case errors.As(err, &limit):

@@ -87,7 +87,7 @@ func unit(title string, parent *string) NewNode {
 }
 
 func lesson(title string, parent *string) NewNode {
-	return NewNode{Type: Lesson, Title: title, ParentID: parent, EstimatedMinutes: new(30)}
+	return NewNode{Type: Lesson, Title: title, ParentID: parent}
 }
 
 func titles(nodes []Node) []string {
@@ -181,16 +181,16 @@ func TestNodeTree(t *testing.T) {
 	otherPath := f.path(t, f.other, "ja-JP", "Other")
 
 	u1 := f.node(t, f.owner, path.ID, unit("Unit 1", nil))
-	l1 := f.node(t, f.owner, path.ID, NewNode{Type: Lesson, Title: "Greetings", ParentID: &u1.ID, EstimatedMinutes: new(30), SkillTags: []string{"vocabulary", "listening"}, SourceTitle: new("Genki"), SourceURL: new("https://example.com/genki"), Notes: new("Chapter 1"), Splittable: true})
+	l1 := f.node(t, f.owner, path.ID, NewNode{Type: Lesson, Title: "Greetings", ParentID: &u1.ID, SkillTags: []string{"vocabulary", "listening"}, SourceTitle: new("Genki"), SourceURL: new("https://example.com/genki"), Notes: new("Chapter 1")})
 	l2 := f.node(t, f.owner, path.ID, lesson("Numbers", &u1.ID))
-	rev := f.node(t, f.owner, path.ID, NewNode{Type: Revision, Title: "Review", EstimatedMinutes: new(15)})
-	if u1.Position != 1 || l1.Position != 1 || l2.Position != 2 || rev.Position != 2 || !rev.Repeatable || l1.Repeatable || !l1.Splittable {
+	rev := f.node(t, f.owner, path.ID, NewNode{Type: Revision, Title: "Review"})
+	if u1.Position != 1 || l1.Position != 1 || l2.Position != 2 || rev.Position != 2 || !rev.Repeatable || l1.Repeatable {
 		t.Fatalf("defaults: u1=%d l1=%d l2=%d rev=%d repeatable=%v/%v", u1.Position, l1.Position, l2.Position, rev.Position, rev.Repeatable, l1.Repeatable)
 	}
 	if l1.PathID != path.ID || *l1.ParentID != u1.ID || !reflect.DeepEqual(l1.SkillTags, []string{"vocabulary", "listening"}) || !reflect.DeepEqual(l1.PrerequisiteIDs, []string{}) || !l1.Eligible || u1.Eligible {
 		t.Fatalf("l1 = %+v", l1)
 	}
-	if got := f.node(t, f.owner, path.ID, NewNode{Type: Lesson, Title: "Explicit", EstimatedMinutes: new(5), Position: new(10)}); got.Position != 10 {
+	if got := f.node(t, f.owner, path.ID, NewNode{Type: Lesson, Title: "Explicit", Position: new(10)}); got.Position != 10 {
 		t.Fatalf("explicit position = %d", got.Position)
 	}
 
@@ -200,7 +200,7 @@ func TestNodeTree(t *testing.T) {
 			t.Errorf("%s: error = %v", name, err)
 		}
 	}
-	if _, err := f.repo.AddNode(ctx, f.owner, path.ID, NewNode{Type: Lesson, Title: "No minutes"}); !reflect.DeepEqual(fields(err), []string{"estimated_minutes"}) {
+	if _, err := f.repo.AddNode(ctx, f.owner, path.ID, NewNode{Type: Lesson, Title: " "}); !reflect.DeepEqual(fields(err), []string{"title"}) {
 		t.Fatalf("invalid node error = %v", err)
 	}
 	if _, err := f.repo.AddNode(ctx, f.other, path.ID, unit("Intruder", nil)); !errors.Is(err, ErrNotFound) {
@@ -258,6 +258,13 @@ func TestNodeTree(t *testing.T) {
 	if cleared, err := f.repo.UpdateNode(ctx, f.owner, l1.ID, NodeChange{SourceTitle: null[string](), Notes: null[string]()}); err != nil || cleared.SourceTitle != nil || cleared.Notes != nil || *cleared.SourceURL != "https://example.com/genki" {
 		t.Fatalf("cleared = %+v, error = %v", cleared, err)
 	}
+	if _, err := f.repo.UpdateNode(ctx, f.owner, l1.ID, NodeChange{Description: set("About"), SourceTitle: set("Book"), SourceURL: set("https://example.com/book"), Notes: set("Page 2"), Optional: set(true), Repeatable: set(false)}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := f.repo.Node(ctx, f.owner, l1.ID)
+	if err != nil || *saved.Description != "About" || *saved.SourceTitle != "Book" || *saved.SourceURL != "https://example.com/book" || *saved.Notes != "Page 2" || !saved.Optional || saved.Repeatable {
+		t.Fatalf("saved = %+v, error = %v", saved, err)
+	}
 }
 
 func TestPrerequisitesCompletionAndEligibility(t *testing.T) {
@@ -268,7 +275,7 @@ func TestPrerequisitesCompletionAndEligibility(t *testing.T) {
 	u1 := f.node(t, f.owner, path.ID, unit("Unit 1", nil))
 	l1 := f.node(t, f.owner, path.ID, lesson("L1", &u1.ID))
 	l2 := f.node(t, f.owner, path.ID, lesson("L2", &u1.ID))
-	rev := f.node(t, f.owner, path.ID, NewNode{Type: Revision, Title: "Review", EstimatedMinutes: new(15), ParentID: &u1.ID})
+	rev := f.node(t, f.owner, path.ID, NewNode{Type: Revision, Title: "Review", ParentID: &u1.ID})
 	u2 := f.node(t, f.owner, path.ID, unit("Unit 2", nil))
 	l3 := f.node(t, f.owner, path.ID, lesson("L3", &u2.ID))
 	foreign := f.node(t, f.other, otherPath.ID, lesson("Foreign", nil))
@@ -456,5 +463,26 @@ func TestConcurrentOpposingPrerequisites(t *testing.T) {
 	nodes, err := f.repo.Nodes(ctx, f.owner, path.ID)
 	if err != nil || unsatisfiable(nodes) {
 		t.Fatalf("cycle after concurrent edits, error = %v", err)
+	}
+}
+
+func TestAddNodeCannotCreateCycle(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	path := f.path(t, f.owner, "ja-JP", "Genki")
+	x := f.node(t, f.owner, path.ID, unit("x", nil))
+	y := f.node(t, f.owner, path.ID, unit("y", nil))
+	f.node(t, f.owner, path.ID, lesson("a", &y.ID))
+	for _, edge := range [][2]string{{x.ID, y.ID}, {y.ID, x.ID}} {
+		if _, err := f.repo.AddPrerequisite(ctx, f.owner, edge[0], edge[1]); err != nil {
+			t.Fatalf("edge between groups where one is empty: %v", err)
+		}
+	}
+	if _, err := f.repo.AddNode(ctx, f.owner, path.ID, lesson("b", &x.ID)); !errors.Is(err, ErrCycle) {
+		t.Fatalf("add error = %v", err)
+	}
+	nodes, err := f.repo.Nodes(ctx, f.owner, path.ID)
+	if err != nil || len(nodes) != 3 || unsatisfiable(nodes) {
+		t.Fatalf("nodes = %d, unsatisfiable = %v, error = %v", len(nodes), unsatisfiable(nodes), err)
 	}
 }

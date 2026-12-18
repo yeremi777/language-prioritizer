@@ -4,7 +4,7 @@ Language Prioritizer distributes a learner's available study time across languag
 
 ## Language
 
-**User** is an account identity used to sign in.
+**User** is the identity a person signs in with. Avoid: account.
 
 **Learner** is the study profile whose goals, availability and history determine a plan.
 
@@ -18,7 +18,7 @@ Language Prioritizer distributes a learner's available study time across languag
 
 **Learning node** is an entry in a learning path: either a group that organizes other nodes, or an activity.
 
-**Activity** is a study task with an estimated duration, completion state and any prerequisites.
+**Activity** is a study task with a completion state and any prerequisites.
 
 **Prerequisite** is a learning node that must be complete before a dependent node's activities are eligible. A group is complete when all its required, non-archived activities are complete. An archived prerequisite counts as complete.
 
@@ -27,10 +27,6 @@ Language Prioritizer distributes a learner's available study time across languag
 **Allocation** is the number of study minutes assigned to a language within a planning week.
 
 **Priority rank** is an active language's position in the learner's study order, starting at one for the highest priority.
-
-**Priority score** is the weighted value the planner uses to distribute flexible minutes among active languages.
-
-**Daily target** is the number of actual study minutes required to meet one language’s goal on one learner-local date.
 
 **Planned session** is a scheduled intention to work on an activity.
 
@@ -46,11 +42,9 @@ Language Prioritizer distributes a learner's available study time across languag
 - A **Learner** can have several **Learning paths** per **Language**. A **Participation** selects at most one of them for planning.
 - A **Learning path** contains **Learning nodes**. A group can contain groups and activities. An activity contains nothing.
 - A **Plan** has one **Allocation** per active language and zero or more **Planned sessions**.
-- An **Activity** may span several **Planned sessions** when splitting is permitted.
+- An **Activity** can have several **Planned sessions**.
 - An **Actual study session** may reference a **Planned session**, and may also record unplanned study.
 
 ## Confirmed examples
 
 Japanese receives 90 minutes with no eligible activities. Its allocation remains 90 minutes and all 90 minutes are reported as unscheduled.
-
-A splittable activity can span several sessions. An activity requiring an uninterrupted block must fit within a single session.

@@ -49,30 +49,30 @@ func (h Handler) Register(mux httpx.Mux) {
 	mux.HandleFunc("GET /api/v1/learner/languages/{code}/eligible-activities", h.guarded(h.eligibleActivities))
 }
 
-func (h Handler) createPath(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) createPath(w http.ResponseWriter, r *http.Request, user auth.User) {
 	input, ok := httpx.DecodeJSON[NewPath](w, r)
 	if !ok {
 		return
 	}
-	path, err := h.paths.CreatePath(r.Context(), account.LearnerID, input)
+	path, err := h.paths.CreatePath(r.Context(), user.LearnerID, input)
 	respond(w, http.StatusCreated, path, err)
 }
 
-func (h Handler) listPaths(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	paths, err := h.paths.Paths(r.Context(), account.LearnerID, r.URL.Query().Get("language_code"))
+func (h Handler) listPaths(w http.ResponseWriter, r *http.Request, user auth.User) {
+	paths, err := h.paths.Paths(r.Context(), user.LearnerID, r.URL.Query().Get("language_code"))
 	respond(w, http.StatusOK, paths, err)
 }
 
-func (h Handler) getPath(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) getPath(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	path, err := h.paths.Path(r.Context(), account.LearnerID, id)
+	path, err := h.paths.Path(r.Context(), user.LearnerID, id)
 	respond(w, http.StatusOK, path, err)
 }
 
-func (h Handler) updatePath(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) updatePath(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -81,11 +81,11 @@ func (h Handler) updatePath(w http.ResponseWriter, r *http.Request, account auth
 	if !ok {
 		return
 	}
-	path, err := h.paths.UpdatePath(r.Context(), account.LearnerID, id, change)
+	path, err := h.paths.UpdatePath(r.Context(), user.LearnerID, id, change)
 	respond(w, http.StatusOK, path, err)
 }
 
-func (h Handler) addNode(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) addNode(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -94,29 +94,29 @@ func (h Handler) addNode(w http.ResponseWriter, r *http.Request, account auth.Ac
 	if !ok {
 		return
 	}
-	node, err := h.paths.AddNode(r.Context(), account.LearnerID, id, input)
+	node, err := h.paths.AddNode(r.Context(), user.LearnerID, id, input)
 	respond(w, http.StatusCreated, node, err)
 }
 
-func (h Handler) listNodes(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) listNodes(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	nodes, err := h.paths.Nodes(r.Context(), account.LearnerID, id)
+	nodes, err := h.paths.Nodes(r.Context(), user.LearnerID, id)
 	respond(w, http.StatusOK, nodes, err)
 }
 
-func (h Handler) getNode(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) getNode(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	node, err := h.paths.Node(r.Context(), account.LearnerID, id)
+	node, err := h.paths.Node(r.Context(), user.LearnerID, id)
 	respond(w, http.StatusOK, node, err)
 }
 
-func (h Handler) updateNode(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) updateNode(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -125,11 +125,11 @@ func (h Handler) updateNode(w http.ResponseWriter, r *http.Request, account auth
 	if !ok {
 		return
 	}
-	node, err := h.paths.UpdateNode(r.Context(), account.LearnerID, id, change)
+	node, err := h.paths.UpdateNode(r.Context(), user.LearnerID, id, change)
 	respond(w, http.StatusOK, node, err)
 }
 
-func (h Handler) addPrerequisite(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) addPrerequisite(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -142,11 +142,11 @@ func (h Handler) addPrerequisite(w http.ResponseWriter, r *http.Request, account
 		httpx.WriteValidation(w, httpx.Invalid(httpx.NewFieldError("prerequisite_id", "Must be a learning node ID.")))
 		return
 	}
-	node, err := h.paths.AddPrerequisite(r.Context(), account.LearnerID, id, input.PrerequisiteID)
+	node, err := h.paths.AddPrerequisite(r.Context(), user.LearnerID, id, input.PrerequisiteID)
 	respond(w, http.StatusOK, node, err)
 }
 
-func (h Handler) removePrerequisite(w http.ResponseWriter, r *http.Request, account auth.Account) {
+func (h Handler) removePrerequisite(w http.ResponseWriter, r *http.Request, user auth.User) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
@@ -155,32 +155,32 @@ func (h Handler) removePrerequisite(w http.ResponseWriter, r *http.Request, acco
 	if !ok {
 		return
 	}
-	if err := h.paths.RemovePrerequisite(r.Context(), account.LearnerID, id, prerequisiteID); err != nil {
-		respond(w, 0, nil, err)
+	if err := h.paths.RemovePrerequisite(r.Context(), user.LearnerID, id, prerequisiteID); err != nil {
+		writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h Handler) complete(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	h.setCompletion(w, r, account, true)
+func (h Handler) complete(w http.ResponseWriter, r *http.Request, user auth.User) {
+	h.setCompletion(w, r, user, true)
 }
 
-func (h Handler) reopen(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	h.setCompletion(w, r, account, false)
+func (h Handler) reopen(w http.ResponseWriter, r *http.Request, user auth.User) {
+	h.setCompletion(w, r, user, false)
 }
 
-func (h Handler) setCompletion(w http.ResponseWriter, r *http.Request, account auth.Account, completed bool) {
+func (h Handler) setCompletion(w http.ResponseWriter, r *http.Request, user auth.User, completed bool) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
-	node, err := h.paths.SetCompletion(r.Context(), account.LearnerID, id, completed)
+	node, err := h.paths.SetCompletion(r.Context(), user.LearnerID, id, completed)
 	respond(w, http.StatusOK, node, err)
 }
 
-func (h Handler) eligibleActivities(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	nodes, err := h.paths.EligibleActivities(r.Context(), account.LearnerID, r.PathValue("code"))
+func (h Handler) eligibleActivities(w http.ResponseWriter, r *http.Request, user auth.User) {
+	nodes, err := h.paths.EligibleActivities(r.Context(), user.LearnerID, r.PathValue("code"))
 	respond(w, http.StatusOK, nodes, err)
 }
 
@@ -193,13 +193,19 @@ func pathID(w http.ResponseWriter, r *http.Request, name string) (string, bool) 
 	return id, true
 }
 
-func respond(w http.ResponseWriter, status int, body any, err error) {
+func respond[T any](w http.ResponseWriter, status int, body T, err error) {
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, err error) {
 	var invalid httpx.ValidationError
 	switch {
-	case err == nil:
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(body)
 	case errors.As(err, &invalid):
 		httpx.WriteValidation(w, invalid)
 	case errors.Is(err, ErrNotFound):

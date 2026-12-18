@@ -11,8 +11,8 @@ import (
 	"github.com/yeremi777/language-prioritizer/internal/httpx"
 )
 
-const nodeColumns = `id, path_id, parent_id, node_type, title, description, position, estimated_minutes, source_title, source_url,
-	notes, skill_tags, optional, repeatable, splittable, archived, completed_at, created_at`
+const nodeColumns = `id, path_id, parent_id, node_type, title, description, position, source_title, source_url,
+	notes, skill_tags, optional, repeatable, archived, completed_at, created_at`
 
 type Repository struct{ pool *pgxpool.Pool }
 
@@ -122,14 +122,18 @@ func (r Repository) AddNode(ctx context.Context, learnerID, pathID string, input
 		}
 		n.PathID = pathID
 		n.PrerequisiteIDs = []string{}
-		err = tx.QueryRow(ctx, `INSERT INTO learning_nodes (path_id, parent_id, node_type, title, description, position, estimated_minutes,
-			source_title, source_url, notes, skill_tags, optional, repeatable, splittable) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-			RETURNING id, created_at`, pathID, n.ParentID, n.Type, n.Title, n.Description, n.Position, n.EstimatedMinutes, n.SourceTitle, n.SourceURL,
-			n.Notes, n.SkillTags, n.Optional, n.Repeatable, n.Splittable).Scan(&n.ID, &n.createdAt)
+		err = tx.QueryRow(ctx, `INSERT INTO learning_nodes (path_id, parent_id, node_type, title, description, position,
+			source_title, source_url, notes, skill_tags, optional, repeatable) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			RETURNING id, created_at`, pathID, n.ParentID, n.Type, n.Title, n.Description, n.Position, n.SourceTitle, n.SourceURL,
+			n.Notes, n.SkillTags, n.Optional, n.Repeatable).Scan(&n.ID, &n.createdAt)
 		if err != nil {
 			return err
 		}
-		result = view(append(nodes, n), n.ID)
+		nodes = append(nodes, n)
+		if unsatisfiable(nodes) {
+			return ErrCycle
+		}
+		result = view(nodes, n.ID)
 		return nil
 	})
 	return result, err
@@ -181,10 +185,10 @@ func (r Repository) UpdateNode(ctx context.Context, learnerID, id string, change
 		if unsatisfiable(nodes) {
 			return ErrCycle
 		}
-		if _, err := tx.Exec(ctx, `UPDATE learning_nodes SET parent_id = $2, node_type = $3, title = $4, description = $5, position = $6, estimated_minutes = $7,
-			source_title = $8, source_url = $9, notes = $10, skill_tags = $11, optional = $12, repeatable = $13, splittable = $14, archived = $15, updated_at = now()
-			WHERE id = $1 AND path_id = $16`, id, next.ParentID, next.Type, next.Title, next.Description, next.Position, next.EstimatedMinutes, next.SourceTitle,
-			next.SourceURL, next.Notes, next.SkillTags, next.Optional, next.Repeatable, next.Splittable, next.Archived, pathID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE learning_nodes SET parent_id = $2, node_type = $3, title = $4, description = $5, position = $6,
+			source_title = $7, source_url = $8, notes = $9, skill_tags = $10, optional = $11, repeatable = $12, archived = $13, updated_at = now()
+			WHERE id = $1 AND path_id = $14`, id, next.ParentID, next.Type, next.Title, next.Description, next.Position, next.SourceTitle,
+			next.SourceURL, next.Notes, next.SkillTags, next.Optional, next.Repeatable, next.Archived, pathID); err != nil {
 			return err
 		}
 		result = view(nodes, id)
@@ -331,8 +335,8 @@ func loadNodes(ctx context.Context, tx pgx.Tx, pathID string) ([]Node, error) {
 	nodes := []Node{}
 	for rows.Next() {
 		n := Node{PrerequisiteIDs: []string{}}
-		if err := rows.Scan(&n.ID, &n.PathID, &n.ParentID, &n.Type, &n.Title, &n.Description, &n.Position, &n.EstimatedMinutes, &n.SourceTitle,
-			&n.SourceURL, &n.Notes, &n.SkillTags, &n.Optional, &n.Repeatable, &n.Splittable, &n.Archived, &n.CompletedAt, &n.createdAt); err != nil {
+		if err := rows.Scan(&n.ID, &n.PathID, &n.ParentID, &n.Type, &n.Title, &n.Description, &n.Position, &n.SourceTitle,
+			&n.SourceURL, &n.Notes, &n.SkillTags, &n.Optional, &n.Repeatable, &n.Archived, &n.CompletedAt, &n.createdAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -361,7 +365,11 @@ func loadNodes(ctx context.Context, tx pgx.Tx, pathID string) ([]Node, error) {
 	return nodes, edges.Err()
 }
 
-func view(nodes []Node, id string) Node { return withEligibility(nodes)[position(nodes, id)] }
+func view(nodes []Node, id string) Node {
+	n := nodes[position(nodes, id)]
+	n.Eligible = newIndex(nodes).eligible(id)
+	return n
+}
 
 func position(nodes []Node, id string) int {
 	for i, n := range nodes {
