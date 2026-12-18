@@ -28,6 +28,10 @@ Language Prioritizer distributes a learner's available study time across languag
 
 **Priority rank** is an active language's position in the learner's study order, starting at one for the highest priority.
 
+**Priority score** is the weighted value the planner uses to distribute flexible minutes among active languages.
+
+**Daily target** is the number of actual study minutes required to meet one language’s goal on one learner-local date.
+
 **Planned session** is a scheduled intention to work on an activity.
 
 **Actual study session** is a record of work performed and its actual duration.
