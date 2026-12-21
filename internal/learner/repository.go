@@ -19,7 +19,7 @@ type Repository struct{ pool *pgxpool.Pool }
 func NewRepository(pool *pgxpool.Pool) Repository { return Repository{pool: pool} }
 
 func (r Repository) Profile(ctx context.Context, learnerID string) (Profile, error) {
-	return scanProfile(r.pool.QueryRow(ctx, "SELECT time_zone, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes FROM learners WHERE id = $1", learnerID))
+	return scanProfile(r.pool.QueryRow(ctx, "SELECT time_zone, time_zone_confirmed, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes FROM learners WHERE id = $1", learnerID))
 }
 
 func (r Repository) UpdateProfile(ctx context.Context, learnerID string, change ProfileChange) (Profile, error) {
@@ -28,7 +28,7 @@ func (r Repository) UpdateProfile(ctx context.Context, learnerID string, change 
 		return Profile{}, err
 	}
 	defer tx.Rollback(ctx)
-	current, err := scanProfile(tx.QueryRow(ctx, "SELECT time_zone, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes FROM learners WHERE id = $1 FOR UPDATE", learnerID))
+	current, err := scanProfile(tx.QueryRow(ctx, "SELECT time_zone, time_zone_confirmed, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes FROM learners WHERE id = $1 FOR UPDATE", learnerID))
 	if err != nil {
 		return Profile{}, err
 	}
@@ -36,9 +36,9 @@ func (r Repository) UpdateProfile(ctx context.Context, learnerID string, change 
 	if err != nil {
 		return Profile{}, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE learners SET time_zone = $2, weekly_budget_minutes = $3, allocation_unit_minutes = $4,
-		preferred_session_minutes = $5, minimum_session_minutes = $6, updated_at = now() WHERE id = $1`,
-		learnerID, next.TimeZone, next.WeeklyBudgetMinutes, next.AllocationUnitMinutes, next.PreferredSessionMinutes, next.MinimumSessionMinutes); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE learners SET time_zone = $2, time_zone_confirmed = $3, weekly_budget_minutes = $4, allocation_unit_minutes = $5,
+		preferred_session_minutes = $6, minimum_session_minutes = $7, updated_at = now() WHERE id = $1`,
+		learnerID, next.TimeZone, next.TimeZoneConfirmed, next.WeeklyBudgetMinutes, next.AllocationUnitMinutes, next.PreferredSessionMinutes, next.MinimumSessionMinutes); err != nil {
 		return Profile{}, err
 	}
 	return next, tx.Commit(ctx)
@@ -184,7 +184,7 @@ func shiftRanks(ctx context.Context, tx pgx.Tx, learnerID, code string, from, to
 
 func scanProfile(row pgx.Row) (Profile, error) {
 	var p Profile
-	err := row.Scan(&p.TimeZone, &p.WeeklyBudgetMinutes, &p.AllocationUnitMinutes, &p.PreferredSessionMinutes, &p.MinimumSessionMinutes)
+	err := row.Scan(&p.TimeZone, &p.TimeZoneConfirmed, &p.WeeklyBudgetMinutes, &p.AllocationUnitMinutes, &p.PreferredSessionMinutes, &p.MinimumSessionMinutes)
 	return p, err
 }
 

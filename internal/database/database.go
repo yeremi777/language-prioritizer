@@ -11,6 +11,7 @@ import (
 )
 
 const learnerSchemaVersion int64 = 20261217073321
+const confirmedZoneVersion int64 = 20261221000000
 
 type Rows interface {
 	Next() bool
@@ -63,7 +64,7 @@ func CheckMigrations(ctx context.Context, q Querier) error {
 		if err := rows.Scan(&version, &applied); err != nil {
 			return errors.New("schema compatibility check failed")
 		}
-		if version != 0 && version != learnerSchemaVersion {
+		if version != 0 && version != learnerSchemaVersion && version != confirmedZoneVersion {
 			return fmt.Errorf("schema compatibility error: use the matching binary and migrations")
 		}
 		state[version] = applied
@@ -71,7 +72,7 @@ func CheckMigrations(ctx context.Context, q Querier) error {
 	if rows.Err() != nil {
 		return errors.New("schema compatibility check failed")
 	}
-	if !state[learnerSchemaVersion] {
+	if !state[learnerSchemaVersion] || !state[confirmedZoneVersion] {
 		return errors.New("database migrations are pending. Run make migrate-up")
 	}
 	return nil

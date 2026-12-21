@@ -63,7 +63,7 @@ func TestProfileRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err = repo.UpdateProfile(ctx, learnerID, ProfileChange{TimeZone: set("Asia/Jakarta"), PreferredSessionMinutes: set(30)})
-	want := Profile{TimeZone: "Asia/Jakarta", WeeklyBudgetMinutes: 270, AllocationUnitMinutes: 15, PreferredSessionMinutes: 30, MinimumSessionMinutes: 10}
+	want := Profile{TimeZone: "Asia/Jakarta", TimeZoneConfirmed: true, WeeklyBudgetMinutes: 270, AllocationUnitMinutes: 15, PreferredSessionMinutes: 30, MinimumSessionMinutes: 10}
 	if err != nil || got != want {
 		t.Fatalf("updated = %+v, error = %v", got, err)
 	}

@@ -28,8 +28,16 @@ const pathID = "6f1c9a3e-0b1d-4c5e-8f2a-1234567890ab"
 var defaultProfile = Profile{TimeZone: "UTC", WeeklyBudgetMinutes: 270, AllocationUnitMinutes: 15, PreferredSessionMinutes: 45, MinimumSessionMinutes: 10}
 
 func TestProfileChange(t *testing.T) {
+	confirmed, err := (ProfileChange{TimeZone: set("UTC")}).apply(defaultProfile)
+	if err != nil || !confirmed.TimeZoneConfirmed {
+		t.Fatalf("explicit UTC confirmation: %+v, %v", confirmed, err)
+	}
+	budgetOnly, err := (ProfileChange{WeeklyBudgetMinutes: set(300)}).apply(defaultProfile)
+	if err != nil || budgetOnly.TimeZoneConfirmed {
+		t.Fatalf("budget-only confirmation: %+v, %v", budgetOnly, err)
+	}
 	got, err := ProfileChange{TimeZone: set("Asia/Jakarta"), WeeklyBudgetMinutes: set(0), MinimumSessionMinutes: set(45)}.apply(defaultProfile)
-	want := Profile{TimeZone: "Asia/Jakarta", WeeklyBudgetMinutes: 0, AllocationUnitMinutes: 15, PreferredSessionMinutes: 45, MinimumSessionMinutes: 45}
+	want := Profile{TimeZone: "Asia/Jakarta", TimeZoneConfirmed: true, WeeklyBudgetMinutes: 0, AllocationUnitMinutes: 15, PreferredSessionMinutes: 45, MinimumSessionMinutes: 45}
 	if err != nil || got != want {
 		t.Fatalf("got = %+v, error = %v", got, err)
 	}

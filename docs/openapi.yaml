@@ -1221,11 +1221,14 @@ components:
           type: [string, 'null']
     Profile:
       type: object
-      required: [time_zone, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
+      required: [time_zone, time_zone_confirmed, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
       properties:
         time_zone:
           type: string
           example: Asia/Jakarta
+        time_zone_confirmed:
+          type: boolean
+          description: True after the learner sets the time zone explicitly.
         weekly_budget_minutes:
           type: integer
           minimum: 0

@@ -75,8 +75,8 @@ func TestLearnerRoutes(t *testing.T) {
 		want                     string
 		call                     *call
 	}{
-		{"profile", "GET", "/api/v1/profile", "", nil, 200, `{"time_zone":"UTC","weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
-		{"update profile", "PATCH", "/api/v1/profile", `{"time_zone":"Asia/Jakarta"}`, nil, 200, `{"time_zone":"Asia/Jakarta","weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
+		{"profile", "GET", "/api/v1/profile", "", nil, 200, `{"time_zone":"UTC","time_zone_confirmed":false,"weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
+		{"update profile", "PATCH", "/api/v1/profile", `{"time_zone":"Asia/Jakarta"}`, nil, 200, `{"time_zone":"Asia/Jakarta","time_zone_confirmed":true,"weekly_budget_minutes":270,"allocation_unit_minutes":15,"preferred_session_minutes":45,"minimum_session_minutes":10}`, &call{learnerID: "l1"}},
 		{"invalid profile", "PATCH", "/api/v1/profile", `{"time_zone":"Mars/Olympus","allocation_unit_minutes":0}`, nil, 422, `{"error":{"code":"VALIDATION_FAILED","details":{"fields":[{"field":"time_zone","message":"Must be an IANA time zone name."},{"field":"allocation_unit_minutes","message":"Must be an integer from 1 to 1440."}]},"message":"Request has invalid fields."}}`, nil},
 		{"malformed profile", "PATCH", "/api/v1/profile", `{"budget":1}`, nil, 400, `"MALFORMED_JSON"`, nil},
 		{"list", "GET", "/api/v1/learner/languages", "", nil, 200, `[]`, &call{learnerID: "l1"}},
