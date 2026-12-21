@@ -116,21 +116,21 @@ type DailyTarget struct {
 }
 
 type SignalResult struct {
-	Signal          Signal
-	Observed        *float64
-	EffectiveWeight float64
-	Contribution    float64
-	Reason          Reason
+	Signal          Signal   `json:"signal"`
+	Observed        *float64 `json:"observed"`
+	EffectiveWeight float64  `json:"effective_weight"`
+	Contribution    float64  `json:"contribution"`
+	Reason          Reason   `json:"reason"`
 }
 
 type Result struct {
-	LanguageCode     string
-	Rank             int
-	Score            float64
-	AlgorithmVersion string
-	PolicyVersion    string
-	Signals          []SignalResult
-	Explanation      string
+	LanguageCode     string         `json:"language_code"`
+	Rank             int            `json:"rank"`
+	Score            float64        `json:"score"`
+	AlgorithmVersion string         `json:"algorithm_version"`
+	PolicyVersion    string         `json:"policy_version"`
+	Signals          []SignalResult `json:"signals"`
+	Explanation      string         `json:"explanation"`
 }
 
 type observation struct {

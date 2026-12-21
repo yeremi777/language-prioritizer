@@ -30,12 +30,22 @@ type availabilityInput struct {
 type Handler struct {
 	pool    *pgxpool.Pool
 	require auth.Guard
+	now     func() time.Time
 }
 
-func NewHandler(pool *pgxpool.Pool, require auth.Guard) Handler { return Handler{pool, require} }
+func NewHandler(pool *pgxpool.Pool, require auth.Guard) Handler {
+	return Handler{pool: pool, require: require, now: time.Now}
+}
 func (h Handler) Register(mux httpx.Mux) {
 	mux.HandleFunc("GET /api/v1/availability/{week_start}", h.require(h.getAvailability))
 	mux.HandleFunc("PUT /api/v1/availability/{week_start}", h.require(h.putAvailability))
+	mux.HandleFunc("POST /api/v1/plans", h.require(h.createPlan))
+	mux.HandleFunc("GET /api/v1/plans/{id}", h.require(h.getPlan))
+	mux.HandleFunc("POST /api/v1/plans/{id}/publish", h.require(h.publishPlan))
+	mux.HandleFunc("GET /api/v1/plans/current", h.require(h.currentPlan))
+	mux.HandleFunc("POST /api/v1/study-sessions", h.require(h.createStudy))
+	mux.HandleFunc("GET /api/v1/study-sessions", h.require(h.listStudy))
+	mux.HandleFunc("GET /api/v1/progress", h.require(h.progress))
 }
 func weekDate(s string) (time.Time, error) {
 	d, err := time.Parse(time.DateOnly, s)
@@ -79,9 +89,19 @@ func (h Handler) putAvailability(w http.ResponseWriter, r *http.Request, u auth.
 	if !ok {
 		return
 	}
+	tx, err := h.pool.Begin(r.Context())
+	if err != nil {
+		plannerError(w, err)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	if _, err = tx.Exec(r.Context(), "SELECT 1 FROM learners WHERE id=$1 FOR UPDATE", u.LearnerID); err != nil {
+		plannerError(w, err)
+		return
+	}
 	var zone string
 	var confirmed bool
-	err = h.pool.QueryRow(r.Context(), "SELECT time_zone,time_zone_confirmed FROM learners WHERE id=$1", u.LearnerID).Scan(&zone, &confirmed)
+	err = tx.QueryRow(r.Context(), "SELECT time_zone,time_zone_confirmed FROM learners WHERE id=$1", u.LearnerID).Scan(&zone, &confirmed)
 	if err != nil {
 		plannerError(w, err)
 		return
@@ -118,8 +138,12 @@ func (h Handler) putAvailability(w http.ResponseWriter, r *http.Request, u auth.
 		plannerError(w, err)
 		return
 	}
-	_, err = h.pool.Exec(r.Context(), `INSERT INTO weekly_availability (learner_id,week_start,time_zone,windows) VALUES ($1,$2,$3,$4) ON CONFLICT (learner_id,week_start) DO UPDATE SET time_zone=EXCLUDED.time_zone,windows=EXCLUDED.windows,updated_at=now()`, u.LearnerID, week, zone, raw)
+	_, err = tx.Exec(r.Context(), `INSERT INTO weekly_availability (learner_id,week_start,time_zone,windows) VALUES ($1,$2,$3,$4) ON CONFLICT (learner_id,week_start) DO UPDATE SET time_zone=EXCLUDED.time_zone,windows=EXCLUDED.windows,updated_at=now()`, u.LearnerID, week, zone, raw)
 	if err != nil {
+		plannerError(w, err)
+		return
+	}
+	if err = tx.Commit(r.Context()); err != nil {
 		plannerError(w, err)
 		return
 	}
@@ -134,4 +158,3 @@ func plannerError(w http.ResponseWriter, err error) {
 	slog.Error("planner request", "err", err)
 	httpx.WriteError(w, 500, "INTERNAL_ERROR", "Internal server error.")
 }
-
