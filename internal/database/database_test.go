@@ -47,7 +47,7 @@ func TestCheckMigrations(t *testing.T) {
 		{"applied", &rows{values: []struct {
 			version int64
 			applied bool
-		}{{20261217073321, true}, {20261221000000, true}}}, nil, ""},
+		}{{20261217073321, true}, {20261221043646, true}}}, nil, ""},
 		{"missing intermediate", &rows{values: []struct {
 			version int64
 			applied bool

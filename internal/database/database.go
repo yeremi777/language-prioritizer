@@ -11,7 +11,7 @@ import (
 )
 
 const learnerSchemaVersion int64 = 20261217073321
-const confirmedZoneVersion int64 = 20261221000000
+const confirmedZoneVersion int64 = 20261221043646
 
 type Rows interface {
 	Next() bool
