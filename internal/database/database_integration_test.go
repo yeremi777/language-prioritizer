@@ -34,7 +34,7 @@ func TestGooseLifecycle(t *testing.T) {
 		}
 	}
 	goose("up")
-	for _, table := range []string{"users", "user_sessions", "learners", "languages", "learner_languages", "learning_paths", "learning_nodes", "learning_node_prerequisites"} {
+	for _, table := range []string{"users", "user_sessions", "learners", "languages", "learner_languages", "learning_paths", "learning_nodes", "learning_node_prerequisites", "weekly_availability", "plans", "planned_sessions", "actual_study_sessions"} {
 		var exists bool
 		if err := pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&exists); err != nil || !exists {
 			t.Fatalf("product table %s is missing: %v", table, err)
