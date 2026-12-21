@@ -47,6 +47,31 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestBindAddress(t *testing.T) {
+	base := map[string]string{"DB_HOST": "127.0.0.1", "DB_PORT": "5432", "DB_NAME": "language_prioritizer", "DB_USERNAME": "postgres", "DB_SSLMODE": "disable", "JWT_SECRET": "secret"}
+	for _, tc := range []struct {
+		value string
+		want  string
+		bad   bool
+	}{{"", "127.0.0.1", false}, {"0.0.0.0", "0.0.0.0", false}, {"::1", "::1", false}, {"bad host", "", true}} {
+		env := func(k string) (string, bool) {
+			if k == "APP_BIND_ADDRESS" && tc.value != "" {
+				return tc.value, true
+			}
+			v, ok := base[k]
+			return v, ok
+		}
+		got, err := Load(env)
+		if tc.bad {
+			if err == nil {
+				t.Fatalf("%q was accepted", tc.value)
+			}
+		} else if err != nil || got.BindAddress != tc.want {
+			t.Fatalf("address %q: %+v, %v", tc.value, got, err)
+		}
+	}
+}
+
 func TestJWTSecret(t *testing.T) {
 	for _, tc := range []struct {
 		name, value string
