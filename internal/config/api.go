@@ -3,7 +3,6 @@ package config
 import (
 	"fmt"
 	"math"
-	"net"
 	"strconv"
 	"strings"
 )
@@ -11,7 +10,6 @@ import (
 type Config struct {
 	Database           Database
 	Port               int
-	BindAddress        string
 	MaxActiveLanguages int
 	JWTSecret          []byte
 }
@@ -28,13 +26,6 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	}
 	c.JWTSecret = []byte(secret)
 	c.Port = 8080
-	c.BindAddress = "127.0.0.1"
-	if value, ok := lookup("APP_BIND_ADDRESS"); ok {
-		if net.ParseIP(value) == nil {
-			return Config{}, fmt.Errorf("APP_BIND_ADDRESS must be an IP address")
-		}
-		c.BindAddress = value
-	}
 	if value, ok := lookup("APP_PORT"); ok {
 		c.Port, err = strconv.Atoi(value)
 		if err != nil || c.Port < 1 || c.Port > 65535 {

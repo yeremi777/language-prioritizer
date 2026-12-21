@@ -55,7 +55,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	addr := net.JoinHostPort(cfg.BindAddress, strconv.Itoa(cfg.Port))
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.Port))
 	srv := &http.Server{Addr: addr, Handler: httpx.Handler(pool, docs.Spec(), func(mux httpx.Mux) {
 		register(mux, pool, cfg)
 	}), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second}
