@@ -22,6 +22,7 @@ import (
 	"github.com/yeremi777/language-prioritizer/internal/language"
 	"github.com/yeremi777/language-prioritizer/internal/learner"
 	"github.com/yeremi777/language-prioritizer/internal/learningpath"
+	"github.com/yeremi777/language-prioritizer/internal/planner"
 )
 
 func main() {
@@ -36,6 +37,7 @@ func register(mux httpx.Mux, pool *pgxpool.Pool, cfg config.Config) {
 	authHandler.Register(mux)
 	learner.NewHandler(learner.NewRepository(pool), authHandler.Require, cfg.MaxActiveLanguages).Register(mux)
 	learningpath.NewHandler(learningpath.NewRepository(pool), authHandler.Require).Register(mux)
+	planner.NewHandler(pool, authHandler.Require).Register(mux)
 }
 
 func run() error {

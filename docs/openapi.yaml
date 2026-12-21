@@ -23,6 +23,8 @@ tags:
     description: Learning paths of the signed-in learner, one of which is selected per language.
   - name: learning-nodes
     description: Groups and activities of a path, their prerequisites, completion and eligibility.
+  - name: planning
+    description: Weekly availability and study plans.
 paths:
   /:
     get:
@@ -820,6 +822,71 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/availability/{week_start}:
+    get:
+      tags: [planning]
+      summary: Get weekly availability.
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: Monday date in YYYY-MM-DD form.
+          schema:
+            type: string
+            format: date
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '200':
+          description: Saved availability is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [planning]
+      summary: Replace weekly availability.
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: Monday date in YYYY-MM-DD form.
+          schema:
+            type: string
+            format: date
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityInput'
+      responses:
+        '200':
+          description: Saved availability is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /healthz:
     get:
       tags: [health]
@@ -1219,6 +1286,36 @@ components:
           type: string
         last_name:
           type: [string, 'null']
+    AvailabilityInput:
+      type: object
+      additionalProperties: false
+      required: [time_zone, windows]
+      properties:
+        time_zone:
+          type: string
+          example: Asia/Jakarta
+        windows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end]
+            properties:
+              start:
+                type: string
+                format: date-time
+              end:
+                type: string
+                format: date-time
+    Availability:
+      allOf:
+        - $ref: '#/components/schemas/AvailabilityInput'
+        - type: object
+          required: [week_start]
+          properties:
+            week_start:
+              type: string
+              format: date
     Profile:
       type: object
       required: [time_zone, time_zone_confirmed, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
