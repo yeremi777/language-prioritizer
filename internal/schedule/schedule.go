@@ -89,54 +89,56 @@ func (e *InputError) Unwrap() error { return ErrInvalidInput }
 
 // PlannedSession is one scheduled study block on a learner-local date.
 type PlannedSession struct {
-	LanguageCode string
-	ActivityID   string
-	Start, End   time.Time
-	Minutes      int
-	Date         scoring.Date
+	ID           string       `json:"id,omitempty"`
+	LanguageCode string       `json:"language_code"`
+	ActivityID   string       `json:"activity_id"`
+	Start        time.Time    `json:"start"`
+	End          time.Time    `json:"end"`
+	Minutes      int          `json:"minutes"`
+	Date         scoring.Date `json:"date"`
 }
 
 // DailyTarget is the total planned minutes of one language on one learner-local date.
 type DailyTarget struct {
-	LanguageCode string
-	Date         scoring.Date
-	Minutes      int
+	LanguageCode string       `json:"language_code"`
+	Date         scoring.Date `json:"date"`
+	Minutes      int          `json:"minutes"`
 }
 
 // Reason is a cause code with the limiting value: the cap, the gap, the minimum or the unscheduled balance.
 type Reason struct {
-	Code  ReasonCode
-	Limit int
+	Code  ReasonCode `json:"code"`
+	Limit int        `json:"limit"`
 }
 
 // Warning is the explanation of one language's positive unscheduled balance.
 type Warning struct {
-	LanguageCode       string
-	UnscheduledMinutes int
-	Reasons            []Reason
+	LanguageCode       string   `json:"language_code"`
+	UnscheduledMinutes int      `json:"unscheduled_minutes"`
+	Reasons            []Reason `json:"reasons"`
 }
 
 // LanguageMinutes is the accounting of one allocation row; scheduled plus unscheduled equals allocated.
 type LanguageMinutes struct {
-	LanguageCode       string
-	Rank               int
-	AllocatedMinutes   int
-	ScheduledMinutes   int
-	UnscheduledMinutes int
+	LanguageCode       string `json:"language_code"`
+	Rank               int    `json:"rank"`
+	AllocatedMinutes   int    `json:"allocated_minutes"`
+	ScheduledMinutes   int    `json:"scheduled_minutes"`
+	UnscheduledMinutes int    `json:"unscheduled_minutes"`
 }
 
 type Result struct {
-	LearnerID            string
-	WeekStart            scoring.Date
-	TimeZone             string
-	TimeZoneRulesVersion string
-	EvaluatedAt          time.Time
-	AlgorithmVersion     string
-	PolicyVersion        string
-	PlannedSessions      []PlannedSession
-	DailyTargets         []DailyTarget
-	Warnings             []Warning
-	Languages            []LanguageMinutes
+	LearnerID            string            `json:"learner_id"`
+	WeekStart            scoring.Date      `json:"week_start"`
+	TimeZone             string            `json:"time_zone"`
+	TimeZoneRulesVersion string            `json:"time_zone_rules_version"`
+	EvaluatedAt          time.Time         `json:"evaluated_at"`
+	AlgorithmVersion     string            `json:"algorithm_version"`
+	PolicyVersion        string            `json:"policy_version"`
+	PlannedSessions      []PlannedSession  `json:"planned_sessions"`
+	DailyTargets         []DailyTarget     `json:"daily_targets"`
+	Warnings             []Warning         `json:"warnings"`
+	Languages            []LanguageMinutes `json:"languages"`
 }
 
 // Plan is the greedy schedule of one week, languages taken by descending score.
@@ -174,6 +176,7 @@ func (s *planner) result(in Input, balances map[string]int, reasons map[string][
 		LearnerID: in.LearnerID, WeekStart: in.WeekStart,
 		TimeZone: in.TimeZone, TimeZoneRulesVersion: in.TimeZoneRulesVersion, EvaluatedAt: in.EvaluatedAt,
 		AlgorithmVersion: AlgorithmVersion, PolicyVersion: in.Policy.Version,
+		PlannedSessions: []PlannedSession{}, DailyTargets: []DailyTarget{}, Warnings: []Warning{}, Languages: []LanguageMinutes{},
 	}
 	perDay := make(map[string][daysInWeek]int, len(s.snap.rows))
 	for _, x := range s.sessions {

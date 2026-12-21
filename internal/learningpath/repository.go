@@ -18,8 +18,13 @@ type Repository struct{ pool *pgxpool.Pool }
 
 func NewRepository(pool *pgxpool.Pool) Repository { return Repository{pool: pool} }
 
-func (r Repository) write(ctx context.Context, fn func(tx pgx.Tx) error) error {
-	return pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{}, fn)
+func (r Repository) write(ctx context.Context, learnerID string, fn func(tx pgx.Tx) error) error {
+	return pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT 1 FROM learners WHERE id = $1 FOR UPDATE", learnerID); err != nil {
+			return err
+		}
+		return fn(tx)
+	})
 }
 
 func (r Repository) read(ctx context.Context, fn func(tx pgx.Tx) error) error {
@@ -32,7 +37,7 @@ func (r Repository) CreatePath(ctx context.Context, learnerID string, input NewP
 		return Path{}, err
 	}
 	var path Path
-	err = r.write(ctx, func(tx pgx.Tx) error {
+	err = r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		var participates bool
 		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM learner_languages WHERE learner_id = $1 AND language_code = $2)", learnerID, input.LanguageCode).Scan(&participates); err != nil {
 			return err
@@ -77,7 +82,7 @@ func (r Repository) Path(ctx context.Context, learnerID, id string) (Path, error
 
 func (r Repository) UpdatePath(ctx context.Context, learnerID, id string, change PathChange) (Path, error) {
 	var path Path
-	err := r.write(ctx, func(tx pgx.Tx) error {
+	err := r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT 1 FROM learners WHERE id = $1 FOR UPDATE", learnerID); err != nil {
 			return err
 		}
@@ -105,7 +110,7 @@ func (r Repository) UpdatePath(ctx context.Context, learnerID, id string, change
 
 func (r Repository) AddNode(ctx context.Context, learnerID, pathID string, input NewNode) (Node, error) {
 	var result Node
-	err := r.write(ctx, func(tx pgx.Tx) error {
+	err := r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		if _, err := ownedPath(ctx, tx, learnerID, pathID, true); err != nil {
 			return err
 		}
@@ -168,7 +173,7 @@ func (r Repository) Node(ctx context.Context, learnerID, id string) (Node, error
 
 func (r Repository) UpdateNode(ctx context.Context, learnerID, id string, change NodeChange) (Node, error) {
 	var result Node
-	err := r.write(ctx, func(tx pgx.Tx) error {
+	err := r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		nodes, pathID, err := lockedNodes(ctx, tx, learnerID, id)
 		if err != nil {
 			return err
@@ -199,7 +204,7 @@ func (r Repository) UpdateNode(ctx context.Context, learnerID, id string, change
 
 func (r Repository) AddPrerequisite(ctx context.Context, learnerID, nodeID, prerequisiteID string) (Node, error) {
 	var result Node
-	err := r.write(ctx, func(tx pgx.Tx) error {
+	err := r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		nodes, pathID, err := lockedNodes(ctx, tx, learnerID, nodeID)
 		if err != nil {
 			return err
@@ -227,7 +232,7 @@ func (r Repository) AddPrerequisite(ctx context.Context, learnerID, nodeID, prer
 }
 
 func (r Repository) RemovePrerequisite(ctx context.Context, learnerID, nodeID, prerequisiteID string) error {
-	return r.write(ctx, func(tx pgx.Tx) error {
+	return r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		if _, err := pathOfNode(ctx, tx, learnerID, nodeID); err != nil {
 			return err
 		}
@@ -238,7 +243,7 @@ func (r Repository) RemovePrerequisite(ctx context.Context, learnerID, nodeID, p
 
 func (r Repository) SetCompletion(ctx context.Context, learnerID, nodeID string, completed bool) (Node, error) {
 	var result Node
-	err := r.write(ctx, func(tx pgx.Tx) error {
+	err := r.write(ctx, learnerID, func(tx pgx.Tx) error {
 		pathID, err := pathOfNode(ctx, tx, learnerID, nodeID)
 		if err != nil {
 			return err
@@ -269,28 +274,35 @@ func (r Repository) SetCompletion(ctx context.Context, learnerID, nodeID string,
 }
 
 func (r Repository) EligibleActivities(ctx context.Context, learnerID, languageCode string) ([]Node, error) {
-	eligible := []Node{}
+	var eligible []Node
 	err := r.read(ctx, func(tx pgx.Tx) error {
-		var pathID *string
-		err := tx.QueryRow(ctx, "SELECT learning_path_id FROM learner_languages WHERE learner_id = $1 AND language_code = $2", learnerID, languageCode).Scan(&pathID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil || pathID == nil {
-			return err
-		}
-		nodes, err := loadNodes(ctx, tx, *pathID)
-		if err != nil {
-			return err
-		}
-		for _, n := range treeOrder(withEligibility(nodes)) {
-			if n.Eligible {
-				eligible = append(eligible, n)
-			}
-		}
-		return nil
+		var err error
+		eligible, err = EligibleActivitiesTx(ctx, tx, learnerID, languageCode)
+		return err
 	})
 	return eligible, err
+}
+
+func EligibleActivitiesTx(ctx context.Context, tx pgx.Tx, learnerID, languageCode string) ([]Node, error) {
+	eligible := []Node{}
+	var pathID *string
+	err := tx.QueryRow(ctx, "SELECT learning_path_id FROM learner_languages WHERE learner_id = $1 AND language_code = $2", learnerID, languageCode).Scan(&pathID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil || pathID == nil {
+		return eligible, err
+	}
+	nodes, err := loadNodes(ctx, tx, *pathID)
+	if err != nil {
+		return nil, err
+	}
+	for _, n := range treeOrder(withEligibility(nodes)) {
+		if n.Eligible {
+			eligible = append(eligible, n)
+		}
+	}
+	return eligible, nil
 }
 
 func ownedPath(ctx context.Context, tx pgx.Tx, learnerID, id string, lock bool) (Path, error) {

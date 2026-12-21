@@ -16,6 +16,7 @@ const (
 
 type Profile struct {
 	TimeZone                string `json:"time_zone"`
+	TimeZoneConfirmed       bool   `json:"time_zone_confirmed"`
 	WeeklyBudgetMinutes     int    `json:"weekly_budget_minutes"`
 	AllocationUnitMinutes   int    `json:"allocation_unit_minutes"`
 	PreferredSessionMinutes int    `json:"preferred_session_minutes"`
@@ -98,6 +99,7 @@ func (c ProfileChange) apply(p Profile) (Profile, error) {
 			errs = append(errs, httpx.NewFieldError("time_zone", "Must be an IANA time zone name."))
 		} else {
 			p.TimeZone = *c.TimeZone.Value
+			p.TimeZoneConfirmed = true
 		}
 	}
 	setMinutes := func(field string, o httpx.Optional[int], min, max int, dst *int) {

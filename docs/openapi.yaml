@@ -23,6 +23,8 @@ tags:
     description: Learning paths of the signed-in learner, one of which is selected per language.
   - name: learning-nodes
     description: Groups and activities of a path, their prerequisites, completion and eligibility.
+  - name: planning
+    description: Weekly availability and study plans.
 paths:
   /:
     get:
@@ -820,6 +822,290 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /api/v1/study-sessions:
+    post:
+      tags: [planning]
+      summary: Record actual study minutes.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyInput'
+      responses:
+        '201':
+          description: The study record is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyRecord'
+        '200':
+          description: The original record is returned after a matching retry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyRecord'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          description: The request ID was used for different study.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [planning]
+      summary: List actual study for a week.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: week_start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The study records are returned.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyRecord'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/progress:
+    get:
+      tags: [planning]
+      summary: Compare planned and actual study for a week.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: week_start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Daily progress is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Progress'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/plans:
+    post:
+      tags: [planning]
+      summary: Create a weekly draft plan.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [week_start]
+              properties:
+                week_start:
+                  type: string
+                  format: date
+      responses:
+        '201':
+          description: The saved draft is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/plans/{id}:
+    get:
+      tags: [planning]
+      summary: Get a saved plan.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The plan is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/plans/{id}/publish:
+    post:
+      tags: [planning]
+      summary: Accept a saved draft plan.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The accepted plan is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The draft is stale or the week is locked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/plans/current:
+    get:
+      tags: [planning]
+      summary: Get the accepted plan for a week.
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      parameters:
+        - name: week_start
+          in: query
+          required: false
+          description: Current local week when omitted.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The accepted plan is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/availability/{week_start}:
+    get:
+      tags: [planning]
+      summary: Get weekly availability.
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: Monday date in YYYY-MM-DD form.
+          schema:
+            type: string
+            format: date
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      responses:
+        '200':
+          description: Saved availability is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [planning]
+      summary: Replace weekly availability.
+      parameters:
+        - name: week_start
+          in: path
+          required: true
+          description: Monday date in YYYY-MM-DD form.
+          schema:
+            type: string
+            format: date
+      security:
+        - bearerAuth: []
+          sessionHash: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityInput'
+      responses:
+        '200':
+          description: Saved availability is returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '400':
+          $ref: '#/components/responses/MalformedJSON'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /healthz:
     get:
       tags: [health]
@@ -1219,13 +1505,259 @@ components:
           type: string
         last_name:
           type: [string, 'null']
-    Profile:
+    StudyInput:
       type: object
-      required: [time_zone, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
+      additionalProperties: false
+      required: [request_id, language_code, study_date, minutes]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        language_code:
+          type: string
+        study_date:
+          type: string
+          format: date
+        minutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+        planned_session_id:
+          type: [string, 'null']
+          format: uuid
+    StudyRecord:
+      type: object
+      required: [id, request_id, language_code, study_date, minutes, planned_session_id, time_zone]
+      properties:
+        id: {type: string, format: uuid}
+        request_id: {type: string, format: uuid}
+        language_code: {type: string}
+        study_date: {type: string, format: date}
+        minutes: {type: integer}
+        planned_session_id: {type: [string, 'null'], format: uuid}
+        time_zone: {type: string}
+    Progress:
+      type: object
+      required: [week_start, plan_id, days]
+      properties:
+        week_start:
+          type: string
+          format: date
+        plan_id:
+          type: [string, 'null']
+          format: uuid
+        days:
+          type: array
+          items:
+            type: object
+            required: [language_code, date, target_minutes, actual_minutes, remaining_minutes, bonus_minutes, met]
+            properties:
+              language_code:
+                type: string
+              date:
+                type: string
+                format: date
+              target_minutes:
+                type: [integer, 'null']
+              actual_minutes:
+                type: integer
+              remaining_minutes:
+                type: integer
+              bonus_minutes:
+                type: integer
+              met:
+                type: [boolean, 'null']
+    Plan:
+      type: object
+      required: [id, week_start, status, time_zone, scores, allocation, schedule]
+      properties:
+        id:
+          type: string
+          format: uuid
+        week_start:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [draft, published, superseded]
+        time_zone:
+          type: string
+        scores:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanScore'
+        allocation:
+          $ref: '#/components/schemas/PlanAllocation'
+        schedule:
+          $ref: '#/components/schemas/PlanSchedule'
+    PlanScore:
+      type: object
+      required: [language_code, rank, score, algorithm_version, policy_version, signals, explanation]
+      properties:
+        language_code: {type: string}
+        rank: {type: integer}
+        score: {type: number}
+        algorithm_version: {type: string}
+        policy_version: {type: string}
+        explanation: {type: string}
+        signals:
+          type: array
+          items:
+            type: object
+            required: [signal, observed, effective_weight, contribution, reason]
+            properties:
+              signal: {type: string}
+              observed: {type: [number, 'null']}
+              effective_weight: {type: number}
+              contribution: {type: number}
+              reason: {type: string}
+    PlanAllocation:
+      type: object
+      required: [learner_id, week_start, algorithm_version, policy_version, budget_minutes, unit_minutes, allocated_minutes, unallocated_minutes, unallocated, allocations]
+      properties:
+        learner_id: {type: string, format: uuid}
+        week_start: {type: string, format: date}
+        algorithm_version: {type: string}
+        policy_version: {type: string}
+        budget_minutes: {type: integer}
+        unit_minutes: {type: integer}
+        allocated_minutes: {type: integer}
+        unallocated_minutes: {type: integer}
+        unallocated:
+          type: object
+          required: [sub_unit_minutes, capacity_minutes, no_active_languages_minutes]
+          properties:
+            sub_unit_minutes: {type: integer}
+            capacity_minutes: {type: integer}
+            no_active_languages_minutes: {type: integer}
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [language_code, rank, score, min_minutes, target_minutes, max_minutes, baseline_source, effective_min_units, effective_max_units, weight, continuous_share, awarded_units, minutes, reasons, explanation]
+            properties:
+              language_code: {type: string}
+              rank: {type: integer}
+              score: {type: number}
+              min_minutes: {type: integer}
+              target_minutes: {type: [integer, 'null']}
+              max_minutes: {type: [integer, 'null']}
+              baseline_source: {type: string, enum: [target, minimum]}
+              effective_min_units: {type: integer}
+              effective_max_units: {type: integer}
+              weight: {type: string, description: Exact rational value.}
+              continuous_share: {type: string, description: Exact rational value.}
+              awarded_units: {type: integer}
+              minutes: {type: integer}
+              reasons:
+                type: array
+                items: {type: string}
+              explanation: {type: string}
+    PlanSchedule:
+      type: object
+      required: [learner_id, week_start, time_zone, time_zone_rules_version, evaluated_at, algorithm_version, policy_version, planned_sessions, daily_targets, warnings, languages]
+      properties:
+        learner_id: {type: string, format: uuid}
+        week_start: {type: string, format: date}
+        time_zone: {type: string}
+        time_zone_rules_version: {type: string}
+        evaluated_at: {type: string, format: date-time}
+        algorithm_version: {type: string}
+        policy_version: {type: string}
+        planned_sessions:
+          type: array
+          items:
+            type: object
+            required: [id, language_code, activity_id, start, end, minutes, date]
+            properties:
+              id: {type: string, format: uuid}
+              language_code: {type: string}
+              activity_id: {type: string, format: uuid}
+              start: {type: string, format: date-time}
+              end: {type: string, format: date-time}
+              minutes: {type: integer}
+              date: {type: string, format: date}
+        daily_targets:
+          type: array
+          items:
+            type: object
+            required: [language_code, date, minutes]
+            properties:
+              language_code: {type: string}
+              date: {type: string, format: date}
+              minutes: {type: integer}
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [language_code, unscheduled_minutes, reasons]
+            properties:
+              language_code: {type: string}
+              unscheduled_minutes: {type: integer}
+              reasons:
+                type: array
+                items:
+                  type: object
+                  required: [code, limit]
+                  properties:
+                    code: {type: string}
+                    limit: {type: integer}
+        languages:
+          type: array
+          items:
+            type: object
+            required: [language_code, rank, allocated_minutes, scheduled_minutes, unscheduled_minutes]
+            properties:
+              language_code: {type: string}
+              rank: {type: integer}
+              allocated_minutes: {type: integer}
+              scheduled_minutes: {type: integer}
+              unscheduled_minutes: {type: integer}
+    AvailabilityInput:
+      type: object
+      additionalProperties: false
+      required: [time_zone, windows]
       properties:
         time_zone:
           type: string
           example: Asia/Jakarta
+        windows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [start, end]
+            properties:
+              start:
+                type: string
+                format: date-time
+              end:
+                type: string
+                format: date-time
+    Availability:
+      type: object
+      required: [week_start, time_zone, windows]
+      properties:
+        week_start: {type: string, format: date}
+        time_zone: {type: string}
+        windows:
+          type: array
+          items:
+            type: object
+            required: [start, end]
+            properties:
+              start: {type: string, format: date-time}
+              end: {type: string, format: date-time}
+    Profile:
+      type: object
+      required: [time_zone, time_zone_confirmed, weekly_budget_minutes, allocation_unit_minutes, preferred_session_minutes, minimum_session_minutes]
+      properties:
+        time_zone:
+          type: string
+          example: Asia/Jakarta
+        time_zone_confirmed:
+          type: boolean
+          description: True after the learner sets the time zone explicitly.
         weekly_budget_minutes:
           type: integer
           minimum: 0

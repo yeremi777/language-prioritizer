@@ -115,41 +115,41 @@ func (e *BudgetConflict) Unwrap() error { return ErrBudgetConflict }
 
 // Unallocated splits the minutes left over by cause.
 type Unallocated struct {
-	SubUnitMinutes           int
-	CapacityMinutes          int
-	NoActiveLanguagesMinutes int
+	SubUnitMinutes           int `json:"sub_unit_minutes"`
+	CapacityMinutes          int `json:"capacity_minutes"`
+	NoActiveLanguagesMinutes int `json:"no_active_languages_minutes"`
 }
 
 // Allocation is one active language's minutes with the values behind them.
 type Allocation struct {
-	LanguageCode      string
-	Rank              int
-	Score             float64
-	MinMinutes        int
-	TargetMinutes     *int
-	MaxMinutes        *int
-	BaselineSource    BaselineSource
-	EffectiveMinUnits int
-	EffectiveMaxUnits int
-	Weight            *big.Rat
-	ContinuousShare   *big.Rat
-	AwardedUnits      int
-	Minutes           int
-	Reasons           []Reason
-	Explanation       string
+	LanguageCode      string         `json:"language_code"`
+	Rank              int            `json:"rank"`
+	Score             float64        `json:"score"`
+	MinMinutes        int            `json:"min_minutes"`
+	TargetMinutes     *int           `json:"target_minutes"`
+	MaxMinutes        *int           `json:"max_minutes"`
+	BaselineSource    BaselineSource `json:"baseline_source"`
+	EffectiveMinUnits int            `json:"effective_min_units"`
+	EffectiveMaxUnits int            `json:"effective_max_units"`
+	Weight            *big.Rat       `json:"weight"`
+	ContinuousShare   *big.Rat       `json:"continuous_share"`
+	AwardedUnits      int            `json:"awarded_units"`
+	Minutes           int            `json:"minutes"`
+	Reasons           []Reason       `json:"reasons"`
+	Explanation       string         `json:"explanation"`
 }
 
 type Result struct {
-	LearnerID          string
-	WeekStart          scoring.Date
-	AlgorithmVersion   string
-	PolicyVersion      string
-	BudgetMinutes      int
-	UnitMinutes        int
-	AllocatedMinutes   int
-	UnallocatedMinutes int
-	Unallocated        Unallocated
-	Allocations        []Allocation
+	LearnerID          string       `json:"learner_id"`
+	WeekStart          scoring.Date `json:"week_start"`
+	AlgorithmVersion   string       `json:"algorithm_version"`
+	PolicyVersion      string       `json:"policy_version"`
+	BudgetMinutes      int          `json:"budget_minutes"`
+	UnitMinutes        int          `json:"unit_minutes"`
+	AllocatedMinutes   int          `json:"allocated_minutes"`
+	UnallocatedMinutes int          `json:"unallocated_minutes"`
+	Unallocated        Unallocated  `json:"unallocated"`
+	Allocations        []Allocation `json:"allocations"`
 }
 
 // claim is one active language with its unit bounds and weight.

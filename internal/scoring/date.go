@@ -1,6 +1,9 @@
 package scoring
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Date is a learner-local calendar date.
 type Date struct{ day time.Time }
@@ -17,6 +20,21 @@ func (d Date) DaysUntil(other Date) int { return int(other.day.Sub(d.day).Hours(
 func (d Date) IsZero() bool { return d.day.IsZero() }
 
 func (d Date) String() string { return d.day.Format(time.DateOnly) }
+
+func (d Date) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+func (d *Date) UnmarshalJSON(data []byte) error {
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	day, err := time.Parse(time.DateOnly, text)
+	if err != nil {
+		return err
+	}
+	*d = NewDate(day.Year(), day.Month(), day.Day())
+	return nil
+}
 
 func (d Date) Weekday() time.Weekday { return d.day.Weekday() }
 

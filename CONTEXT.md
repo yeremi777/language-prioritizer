@@ -40,6 +40,14 @@ Language Prioritizer distributes a learner's available study time across languag
 
 **Plan** is a versioned proposal containing allocations, planned sessions and their explanations.
 
+**Availability window** is a dated interval during which a learner can study.
+
+**Draft plan** is a saved plan that the learner has not accepted.
+
+**Published plan** is the accepted plan for one learner and planning week.
+
+**Superseded plan** is a previously accepted plan replaced by another published plan for the same learner and week.
+
 ## Relationships
 
 - A **User** owns one **Learner** and can have several **Sessions**.

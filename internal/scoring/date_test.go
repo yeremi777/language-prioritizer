@@ -1,9 +1,22 @@
 package scoring
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 )
+
+func TestDateJSON(t *testing.T) {
+	d := NewDate(2026, time.December, 21)
+	b, err := json.Marshal(d)
+	if err != nil || string(b) != `"2026-12-21"` {
+		t.Fatalf("date JSON = %s, %v", b, err)
+	}
+	var restored Date
+	if err := json.Unmarshal(b, &restored); err != nil || restored != d {
+		t.Fatalf("decoded date = %s, %v", restored, err)
+	}
+}
 
 func TestDateInSkippedMidnight(t *testing.T) {
 	havana, err := time.LoadLocation("America/Havana")
